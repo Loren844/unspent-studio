@@ -7,7 +7,7 @@ from pathlib import Path
 
 from studio_assembler.timing import Word
 from studio_core.compute.fake import FakeProvider
-from studio_core.schema import Language, Review, SceneDraft, VoiceConfig, VoiceEngineId
+from studio_core.schema import Language, Review, SceneDraft, VoiceConfig
 from studio_pipeline.jobs import Job
 from studio_pipeline.quotes import Approval, RenderKind
 from studio_pipeline.studio import Studio

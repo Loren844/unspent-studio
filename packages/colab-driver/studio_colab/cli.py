@@ -1,0 +1,158 @@
+"""Typed access to the official `colab` command line tool."""
+
+import re
+import shutil
+import subprocess
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+from studio_core.compute.base import ComputeError, Gpu, GpuUnavailableError
+from studio_core.errors import MissingToolError
+
+_SESSION_LINE = re.compile(r"^\[(?P<name>[^\]]+)\] (?P<endpoint>\S+) \| Hardware: (?P<gpu>\S+)")
+_CAPACITY_SIGNS = (
+    "Allocation refused",
+    "Backend rejected accelerator",
+    "Backend returned HTTP 50",
+    "timed out",
+)
+_QUICK_SECONDS = 90
+_ALLOCATE_SECONDS = 420
+
+
+@dataclass(frozen=True, slots=True)
+class Usage:
+    balance: float
+    units_per_hour: float
+    assignments: int
+
+
+@dataclass(frozen=True, slots=True)
+class Session:
+    name: str
+    """`?` when the session was not created from this machine."""
+    endpoint: str
+    hardware: str
+
+
+class ColabCommandError(ComputeError):
+    """The `colab` command failed."""
+
+
+class NotSignedInError(ColabCommandError):
+    """No Google account is connected yet."""
+
+
+def find_colab() -> str:
+    """The `colab` program installed with the studio, or the one on PATH."""
+    bundled = Path(sys.executable).with_name("colab")
+    if bundled.is_file():
+        return str(bundled)
+    found = shutil.which("colab")
+    if found is None:
+        raise MissingToolError(
+            "The Colab command line tool is not installed.",
+            hint="Run `uv tool install google-colab-cli`.",
+        )
+    return found
+
+
+class ColabCli:
+    def __init__(self, program: str | None = None) -> None:
+        self._program = program
+
+    @property
+    def program(self) -> str:
+        if self._program is None:
+            self._program = find_colab()
+        return self._program
+
+    def usage(self) -> Usage:
+        output = self._run(["usage"])
+
+        def number(label: str) -> float:
+            match = re.search(rf"^{label}: ([\d.]+)", output, re.MULTILINE)
+            if match is None:
+                raise ColabCommandError(
+                    f"`colab usage` did not report '{label}'.",
+                    hint="A newer version of the tool may have changed its output.",
+                )
+            return float(match.group(1))
+
+        return Usage(
+            balance=number("Current balance"),
+            units_per_hour=number("Usage rate"),
+            assignments=int(number("Active assignments")),
+        )
+
+    def sessions(self) -> list[Session]:
+        output = self._run(["sessions"])
+        sessions = [
+            Session(match["name"], match["endpoint"], match["gpu"])
+            for line in output.splitlines()
+            if (match := _SESSION_LINE.match(line))
+        ]
+        # An unreadable list must never be mistaken for "nothing is running".
+        if not sessions and "No active sessions" not in output:
+            raise ColabCommandError("`colab sessions` returned something unexpected.")
+        return sessions
+
+    def new(self, name: str, gpu: Gpu) -> None:
+        try:
+            self._run(["new", "-s", name, "--gpu", gpu.value], timeout=_ALLOCATE_SECONDS)
+        except ColabCommandError as error:
+            if any(sign in error.message for sign in _CAPACITY_SIGNS):
+                raise GpuUnavailableError(
+                    f"Colab has no {gpu} for this account right now.",
+                    hint="Try again later or choose another GPU.",
+                ) from error
+            raise
+
+    def upload(self, name: str, source: Path, destination: str) -> None:
+        self._run(["upload", "-s", name, str(source), destination])
+
+    def start_cell(self, name: str, script: Path, log: Path) -> subprocess.Popen[bytes]:
+        """Run a script in the notebook kernel without waiting for it."""
+        with log.open("wb") as output:
+            return subprocess.Popen(
+                [self.program, "exec", "-s", name, "--timeout", "0", "-f", str(script)],
+                stdin=subprocess.DEVNULL,
+                stdout=output,
+                stderr=output,
+                start_new_session=True,
+            )
+
+    def stop(self, target: str) -> None:
+        """Stop a session, given its name or its endpoint."""
+        self._run(["stop", "-s", target])
+
+    def _run(self, arguments: Sequence[str], timeout: float = _QUICK_SECONDS) -> str:
+        try:
+            result = subprocess.run(
+                [self.program, *arguments],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+                start_new_session=True,
+            )
+        except subprocess.TimeoutExpired as error:
+            raise ColabCommandError(f"`colab {arguments[0]}` timed out.") from error
+        if result.returncode == 0:
+            return result.stdout
+        detail = (result.stderr or result.stdout).strip()
+        if _needs_sign_in(detail):
+            raise NotSignedInError(
+                "No Google account is connected to Colab.",
+                hint="Run `colab sessions` in a terminal and follow the sign-in link.",
+            )
+        last_line = detail.splitlines()[-1] if detail else "no output"
+        raise ColabCommandError(f"`colab {arguments[0]}` failed: {detail[-600:] or last_line}")
+
+
+def _needs_sign_in(output: str) -> bool:
+    signs = ("authoriz", "authentica", "credentials", "RefreshError", "EOFError", "401")
+    return any(sign in output for sign in signs)

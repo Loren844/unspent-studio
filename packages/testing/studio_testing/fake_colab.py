@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""A stand-in for the `colab` command, for tests that must not touch a real account.
+
+It answers with the exact text of google-colab-cli 0.8.1. The "VM" is a folder on this machine:
+notebook cells run as local processes, and `ssh --proxy-mode` starts a private `sshd` that speaks
+over stdin, so the driver's real tunnel code is exercised.
+
+Behavior is read from `state.json` in FAKE_COLAB_HOME, which tests edit to simulate problems.
+"""
+
+import json
+import os
+import shlex
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+HOME = Path(os.environ["FAKE_COLAB_HOME"])
+STATE = HOME / "state.json"
+VM = HOME / "vm"
+
+
+def load() -> dict[str, Any]:
+    state: dict[str, Any] = json.loads(STATE.read_text())
+    return state
+
+
+def save(state: dict[str, Any]) -> None:
+    temporary = STATE.with_suffix(f".{os.getpid()}")
+    temporary.write_text(json.dumps(state))
+    temporary.replace(STATE)
+
+
+def fail(message: str) -> None:
+    print(message, file=sys.stderr)
+    raise SystemExit(1)
+
+
+def option(arguments: list[str], name: str) -> str:
+    return arguments[arguments.index(name) + 1]
+
+
+def usage() -> None:
+    state = load()
+    running = len(state["sessions"])
+    print(f"Current balance: {state['balance']:.2f} compute units")
+    print(f"Usage rate: {state['rate'] * running:.2f}/hr")
+    print(f"Active assignments: {running}")
+
+
+def sessions() -> None:
+    state = load()
+    if not state["sessions"]:
+        print("[colab] No active sessions found on server.")
+    for item in state["sessions"]:
+        print(
+            f"[{item['name']}] {item['endpoint']} | Hardware: {item['gpu']} | Shape: Standard"
+            " | Variant: GPU"
+        )
+
+
+def new(arguments: list[str]) -> None:
+    state, gpu = load(), option(arguments, "--gpu")
+    if gpu in state["refused_gpus"]:
+        fail("[colab] Allocation refused (precondition failed). This can mean too many sessions.")
+    slow = gpu in state["slow_gpus"]
+    name = "?" if slow else option(arguments, "-s")
+    endpoint = f"m-s-{len(state['log'])}"
+    state["sessions"].append({"name": name, "endpoint": endpoint, "gpu": gpu})
+    state["log"].append(f"new {gpu}")
+    save(state)
+    (VM / "content").mkdir(parents=True, exist_ok=True)
+    if slow:
+        fail(f"[colab] Allocation request for {gpu} timed out.")
+    print("[colab] Session READY.")
+
+
+def stop(arguments: list[str]) -> None:
+    state, target = load(), option(arguments, "-s")
+    if state["failing_stops"] > 0:
+        state["failing_stops"] -= 1
+        save(state)
+        fail("ConnectionError: could not reach colab.research.google.com")
+    kept = [item for item in state["sessions"] if target not in (item["name"], item["endpoint"])]
+    if len(kept) == len(state["sessions"]):
+        fail(f"[colab] Session '{target}' not found.")
+    state["sessions"] = kept
+    state["log"].append(f"stop {target}")
+    save(state)
+    print("[colab] Session terminated.")
+
+
+def execute(arguments: list[str]) -> None:
+    """Run a cell. Like a real kernel, it keeps running when the client goes away."""
+    if load()["broken_kernel"]:
+        fail("Kernel error")
+    code = Path(option(arguments, "-f")).read_text().replace("/content", str(VM / "content"))
+    cell = VM / "cell.py"
+    cell.write_text(code)
+    environment = {**os.environ, "TBE_RUNTIME_ADDR": load()["runtime_address"]}
+    kernel = subprocess.Popen(
+        [sys.executable, "-u", str(cell)], env=environment, start_new_session=True
+    )
+    kernel.wait()
+
+
+def upload(arguments: list[str]) -> None:
+    source, destination = arguments[-2:]
+    (VM / destination.lstrip("/")).write_bytes(Path(source).read_bytes())
+
+
+def ssh(arguments: list[str]) -> None:
+    if load()["offline"]:
+        fail("Runtime sshd unreachable")
+    public_key = Path(option(arguments, "-i") + ".pub").read_text()
+    (HOME / "authorized_keys").write_text(public_key)
+    shell = shlex.join([sys.executable, __file__, "remote-shell"])
+    sshd = ["/usr/sbin/sshd", "-i", "-f", "/dev/null", "-h", str(HOME / "host_key")]
+    for setting in (
+        f"AuthorizedKeysFile={HOME / 'authorized_keys'}",
+        "StrictModes=no",
+        "UsePAM=no",
+        f"SetEnv=FAKE_COLAB_HOME={HOME}",
+        f"ForceCommand={shell}",
+    ):
+        sshd += ["-o", setting]
+    os.execv(sshd[0], sshd)
+
+
+def remote_shell() -> None:
+    """What the VM does with a command received over SSH."""
+    command = os.environ["SSH_ORIGINAL_COMMAND"].replace("/content", str(VM / "content"))
+    if "bootstrap.py" in command and "nohup" in command:
+        # Installing gigabytes of models is the one part that is not simulated for real.
+        (HOME / "bootstrap-token").write_text(sys.stdin.readline().strip())
+        status = VM / "content" / "studio" / "status.json"
+        status.write_text(json.dumps(load()["setup_result"]))
+        return
+    os.execv("/bin/sh", ["/bin/sh", "-c", command])
+
+
+COMMANDS: dict[str, Callable[[list[str]], None]] = {
+    "usage": lambda _: usage(),
+    "sessions": lambda _: sessions(),
+    "new": new,
+    "stop": stop,
+    "exec": execute,
+    "upload": upload,
+    "ssh": ssh,
+    "remote-shell": lambda _: remote_shell(),
+}
+
+if __name__ == "__main__":
+    COMMANDS[sys.argv[1]](sys.argv[2:])
