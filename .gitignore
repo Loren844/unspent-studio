@@ -1,0 +1,30 @@
+# Local project data: never commit renders, voice samples or model weights
+/projects/
+/models/
+*.safetensors
+*.onnx
+
+# Secrets
+.env
+.env.*
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+dist/
+
+# Node
+node_modules/
+.next/
+/apps/web/out/
+*.tsbuildinfo
+next-env.d.ts
+playwright-report/
+test-results/
+
+.DS_Store
