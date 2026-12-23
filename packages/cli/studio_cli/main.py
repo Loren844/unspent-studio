@@ -1,0 +1,225 @@
+"""The `unspent` command."""
+
+import json
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from pydantic import TypeAdapter, ValidationError
+from rich.table import Table
+from studio_core.compute.base import Gpu
+from studio_core.errors import StudioError
+from studio_core.schema import AssetState, Language, PresetId, Review, SceneDraft
+from studio_core.timing import scene_seconds
+from studio_pipeline.demo import DEMO_STORYBOARD, DEMO_TITLE, DEMO_TOPIC
+from studio_pipeline.quotes import RenderKind
+from studio_pipeline.settings import ProviderId, Settings
+from studio_pipeline.studio import Studio
+
+from studio_cli.console import approve, console, follow, open_studio
+
+app = typer.Typer(
+    no_args_is_help=True,
+    pretty_exceptions_show_locals=False,
+    help="Turn unspent Colab compute units into captioned vertical videos.",
+)
+
+ProjectId = Annotated[str, typer.Argument(metavar="PROJECT", help="Project id, see `list`.")]
+Yes = Annotated[bool, typer.Option("--yes", "-y", help="Approve the estimate without asking.")]
+MaxUnits = Annotated[
+    float | None, typer.Option(help="Stop at this many units. Default: 1.5 times the estimate.")
+]
+GpuChoice = Annotated[Gpu | None, typer.Option(help="Default: the cheapest that fits the models.")]
+
+
+@app.command()
+def demo() -> None:
+    """Make a complete short with placeholder pictures. No account, no GPU, no units."""
+    settings = Settings(home=Settings.from_environment().home, provider=ProviderId.SIMULATED)
+    with open_studio(settings) as studio:
+        created = studio.create_project(DEMO_TITLE, topic=DEMO_TOPIC)
+        project_id = created.project.id
+        studio.set_storyboard(project_id, created.etag, DEMO_STORYBOARD)
+        console.print("The first run downloads two small speech models (about 290 MB).")
+        follow(studio, studio.start_voice(project_id))
+        _render(studio, project_id, RenderKind.KEYFRAMES, yes=True)
+        console.print("[dim]The demo approves its keyframes. In a real project, you do.[/]")
+        scene_ids = [scene.id for scene in studio.store.load(project_id).project.scenes]
+        studio.review_keyframes(project_id, scene_ids, Review.APPROVED)
+        _render(studio, project_id, RenderKind.VIDEOS, yes=True)
+        _export(studio, project_id)
+
+
+@app.command()
+def new(
+    title: str,
+    topic: Annotated[str, typer.Option(help="What the video is about.")] = "",
+    language: Annotated[Language, typer.Option()] = Language.ENGLISH,
+    preset: Annotated[PresetId, typer.Option()] = PresetId.CINEMATIC,
+) -> None:
+    """Create a project."""
+    with open_studio() as studio:
+        created = studio.create_project(title, topic=topic, language=language, preset=preset)
+        console.print(f"Created [bold]{created.project.id}[/]")
+
+
+@app.command(name="list")
+def list_projects() -> None:
+    """List projects."""
+    with open_studio() as studio:
+        ids = studio.store.ids()
+        if not ids:
+            console.print("No projects yet. Create one with `unspent new`.")
+        for project_id in ids:
+            project = studio.store.load(project_id).project
+            console.print(f"[bold]{project.id}[/]  {project.title}  ({len(project.scenes)} scenes)")
+
+
+@app.command()
+def show(project_id: ProjectId) -> None:
+    """Show the state of every scene."""
+    with open_studio() as studio:
+        loaded = studio.store.load(project_id)
+        for warning in loaded.warnings:
+            console.print(f"[yellow]{warning}[/]")
+        table = Table("#", "id", "Narration", "Length", "Voice", "Keyframe", "Review", "Clip")
+        for scene in loaded.project.scenes:
+            seconds = scene_seconds(scene)
+            table.add_row(
+                str(scene.order),
+                scene.id,
+                scene.narration,
+                f"{seconds:.1f} s" if seconds else "-",
+                scene.voice.state.value,
+                scene.image.state.value,
+                scene.image.review.value,
+                scene.video.state.value,
+            )
+        console.print(table)
+        export = loaded.project.export
+        if export.state is AssetState.DONE and export.path:
+            console.print(f"Export: {loaded.root / export.path}")
+
+
+@app.command()
+def storyboard(
+    project_id: ProjectId,
+    file: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="JSON scene list.")],
+) -> None:
+    """Replace the storyboard with the scenes of a JSON file."""
+    with open_studio() as studio:
+        try:
+            drafts = TypeAdapter(list[SceneDraft]).validate_json(file.read_bytes())
+        except ValidationError as error:
+            problem = error.errors()[0]
+            location = ".".join(str(part) for part in problem["loc"])
+            raise StudioError(f"{file.name} is not valid: {location} {problem['msg']}.") from error
+        loaded = studio.store.load(project_id)
+        saved = studio.set_storyboard(project_id, loaded.etag, drafts)
+        console.print(f"Saved {len(saved.project.scenes)} scenes.")
+
+
+@app.command()
+def voice(project_id: ProjectId) -> None:
+    """Record the narration, on this machine."""
+    with open_studio() as studio:
+        follow(studio, studio.start_voice(project_id))
+
+
+@app.command()
+def keyframes(
+    project_id: ProjectId, gpu: GpuChoice = None, max_units: MaxUnits = None, yes: Yes = False
+) -> None:
+    """Render the missing keyframes."""
+    with open_studio() as studio:
+        _render(studio, project_id, RenderKind.KEYFRAMES, gpu=gpu, max_units=max_units, yes=yes)
+        console.print(f"Look at them, then run `unspent review {project_id}`.")
+
+
+@app.command()
+def review(
+    project_id: ProjectId,
+    approve_ids: Annotated[
+        list[str] | None, typer.Option("--approve", help="Scene id, or 'all'.")
+    ] = None,
+    reject_ids: Annotated[list[str] | None, typer.Option("--reject", help="Scene id.")] = None,
+) -> None:
+    """Approve or reject keyframes. Only approved ones are turned into clips."""
+    with open_studio() as studio:
+        loaded = studio.store.load(project_id)
+        waiting = [
+            scene
+            for scene in loaded.project.scenes
+            if scene.image.state is AssetState.DONE and scene.image.review is Review.PENDING
+        ]
+        if approve_ids or reject_ids:
+            approved = [s.id for s in waiting] if approve_ids == ["all"] else approve_ids or []
+            studio.review_keyframes(project_id, approved, Review.APPROVED)
+            studio.review_keyframes(project_id, reject_ids or [], Review.REJECTED)
+            console.print(f"Approved {len(approved)}, rejected {len(reject_ids or [])}.")
+            return
+        if not waiting:
+            console.print("No keyframe is waiting for review.")
+        for scene in waiting:
+            console.print(f"\nScene {scene.order}: {scene.image_prompt}")
+            console.print(f"{loaded.root / (scene.image.path or '')}")
+            good = typer.confirm("Approve?", default=None)
+            decision = Review.APPROVED if good else Review.REJECTED
+            studio.review_keyframes(project_id, [scene.id], decision)
+
+
+@app.command()
+def videos(
+    project_id: ProjectId, gpu: GpuChoice = None, max_units: MaxUnits = None, yes: Yes = False
+) -> None:
+    """Render clips for the approved keyframes."""
+    with open_studio() as studio:
+        _render(studio, project_id, RenderKind.VIDEOS, gpu=gpu, max_units=max_units, yes=yes)
+
+
+@app.command()
+def export(project_id: ProjectId) -> None:
+    """Assemble clips, narration, music and captions into one MP4."""
+    with open_studio() as studio:
+        _export(studio, project_id)
+
+
+@app.command()
+def music(
+    project_id: ProjectId,
+    file: Annotated[
+        Path | None, typer.Argument(exists=True, dir_okay=False, help="Omit to remove the music.")
+    ] = None,
+    gain_db: Annotated[float, typer.Option(min=-40, max=0)] = -20.0,
+) -> None:
+    """Set the background track. Only use music you have the rights to."""
+    with open_studio() as studio:
+        studio.set_music(project_id, file, gain_db)
+        console.print("Music set." if file else "Music removed.")
+
+
+@app.command()
+def schema() -> None:
+    """Print the JSON Schema of a storyboard file."""
+    typer.echo(json.dumps(TypeAdapter(list[SceneDraft]).json_schema(), indent=2))
+
+
+def _render(
+    studio: Studio,
+    project_id: str,
+    kind: RenderKind,
+    *,
+    yes: bool,
+    gpu: Gpu | None = None,
+    max_units: float | None = None,
+) -> None:
+    quote = studio.quote(project_id, kind, gpu)
+    approval = approve(quote, yes=yes, max_units=max_units)
+    follow(studio, studio.start_render(project_id, kind, approval))
+
+
+def _export(studio: Studio, project_id: str) -> None:
+    follow(studio, studio.start_assembly(project_id))
+    loaded = studio.store.load(project_id)
+    # Plain output: a path must never be wrapped, so that it can be copied or piped.
+    typer.echo(loaded.root / (loaded.project.export.path or ""))

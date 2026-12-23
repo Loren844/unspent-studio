@@ -1,0 +1,90 @@
+"""Terminal output shared by every command."""
+
+import signal
+from collections.abc import Iterator
+from contextlib import contextmanager
+from types import FrameType
+
+import typer
+from rich.console import Console
+from rich.progress import BarColumn, Progress, TextColumn, TimeElapsedColumn
+from studio_core.errors import StudioError
+from studio_pipeline.factory import build_studio
+from studio_pipeline.jobs import Job, JobState
+from studio_pipeline.quotes import Approval, Quote
+from studio_pipeline.settings import Settings
+from studio_pipeline.studio import Studio
+
+console = Console(highlight=False)
+_REFRESH_SECONDS = 0.25
+
+
+def _interrupt(signum: int, frame: FrameType | None) -> None:
+    del signum, frame
+    raise KeyboardInterrupt
+
+
+@contextmanager
+def open_studio(settings: Settings | None = None) -> Iterator[Studio]:
+    """A studio that turns expected errors into messages and always releases its machine."""
+    # A closed terminal or a plain `kill` must stop the machine just like Ctrl+C.
+    signal.signal(signal.SIGTERM, _interrupt)
+    signal.signal(signal.SIGHUP, _interrupt)
+    try:
+        studio = build_studio(settings)
+        try:
+            yield studio
+        except KeyboardInterrupt:
+            console.print("\nStopping. Waiting until the machine is released...")
+            raise typer.Exit(130) from None
+        finally:
+            studio.close()
+    except StudioError as error:
+        console.print(f"[red]Error:[/] {error.message}")
+        if error.hint:
+            console.print(error.hint)
+        raise typer.Exit(1) from None
+
+
+def follow(studio: Studio, job: Job) -> Job:
+    """Show the progress of a job until it ends. Exits with an error code when it fails."""
+    columns = (
+        TextColumn("{task.description}"),
+        BarColumn(bar_width=30),
+        TextColumn("{task.percentage:>3.0f}%"),
+        TimeElapsedColumn(),
+    )
+    with Progress(*columns, console=console) as progress:
+        row = progress.add_task(job.message, total=1.0)
+        while not studio.wait(job, timeout=_REFRESH_SECONDS):
+            current = studio.job(job.project_id, job.id)
+            progress.update(row, description=current.message, completed=current.progress)
+        final = studio.job(job.project_id, job.id)
+        completed = 1.0 if final.state is JobState.DONE else final.progress
+        progress.update(row, description=final.message, completed=completed)
+    if final.session is not None:
+        session = final.session
+        spent = "simulated" if session.simulated else "used"
+        ending = "machine stopped" if session.stopped else "MACHINE NOT CONFIRMED STOPPED"
+        console.print(f"{session.gpu}: {session.units_used:.2f} units {spent}, {ending}.")
+    if final.state is not JobState.DONE:
+        console.print(f"[red]{final.state.value.capitalize()}:[/] {final.error or final.message}")
+        raise typer.Exit(1)
+    return final
+
+
+def approve(quote: Quote, *, yes: bool, max_units: float | None) -> Approval:
+    """Show what a render costs and get a decision."""
+    estimate = quote.estimate
+    basis = "measured on this machine" if estimate.measured else "reference values"
+    count = len(quote.scene_ids)
+    console.print(
+        f"{count} {quote.kind.value} on {quote.gpu}: about {estimate.minutes:g} min and "
+        f"{estimate.units:g} units ({basis})."
+    )
+    for note in estimate.notes:
+        console.print(f"[dim]{note}[/]")
+    limit = quote.suggested_max_units if max_units is None else max_units
+    if not yes and not typer.confirm(f"Start, and stop at {limit:g} units whatever happens?"):
+        raise typer.Exit(1)
+    return Approval(quote_id=quote.id, gpu=quote.gpu, max_units=limit)
