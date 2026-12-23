@@ -16,6 +16,8 @@ class ProviderId(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Settings:
     home: Path
+    state: Path
+    """Machine-level files: locks, the SSH key and the record of the running VM."""
     provider: ProviderId = ProviderId.COLAB
 
     @property
@@ -37,7 +39,11 @@ class Settings:
                 f"UNSPENT_PROVIDER is '{provider}', which is not a known provider.",
                 hint=f"Use one of: {', '.join(ProviderId)}.",
             ) from error
-        return cls(home=Path(home).expanduser() if home else _default_home(), provider=chosen)
+        return cls(
+            home=Path(home).expanduser() if home else _default_home(),
+            state=_state_folder(),
+            provider=chosen,
+        )
 
 
 def _default_home() -> Path:
@@ -46,3 +52,8 @@ def _default_home() -> Path:
     if (root / "packages" / "pipeline").is_dir():
         return root
     return Path.home() / "unspent-studio"
+
+
+def _state_folder() -> Path:
+    base = os.environ.get("XDG_STATE_HOME")
+    return (Path(base) if base else Path.home() / ".local" / "state") / "unspent-studio"

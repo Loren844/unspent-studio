@@ -284,8 +284,8 @@ class Studio:
     @contextmanager
     def _compute_lock(self) -> Iterator[None]:
         """One machine at a time, across every project and process."""
-        self.settings.projects.mkdir(parents=True, exist_ok=True)
-        lock = FileLock(self.settings.projects / ".compute.lock")
+        self.settings.state.mkdir(parents=True, exist_ok=True)
+        lock = FileLock(self.settings.state / "compute.lock")
         try:
             lock.acquire(timeout=0)
         except Timeout as error:

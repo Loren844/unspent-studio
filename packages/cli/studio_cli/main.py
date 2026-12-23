@@ -1,6 +1,7 @@
 """The `unspent` command."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
@@ -35,7 +36,7 @@ GpuChoice = Annotated[Gpu | None, typer.Option(help="Default: the cheapest that 
 @app.command()
 def demo() -> None:
     """Make a complete short with placeholder pictures. No account, no GPU, no units."""
-    settings = Settings(home=Settings.from_environment().home, provider=ProviderId.SIMULATED)
+    settings = replace(Settings.from_environment(), provider=ProviderId.SIMULATED)
     with open_studio(settings) as studio:
         created = studio.create_project(DEMO_TITLE, topic=DEMO_TOPIC)
         project_id = created.project.id

@@ -20,6 +20,7 @@ studio-pipeline = { workspace = true }
 studio-voice = { workspace = true }
 studio-assembler = { workspace = true }
 studio-cli = { workspace = true }
+studio-colab = { workspace = true }
 studio-testing = { workspace = true }
 
 [dependency-groups]
@@ -39,13 +40,15 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"packages/testing/**" = ["S101", "ARG", "PLR2004"]
+"packages/testing/**" = ["T201", "S603", "S606", "S101", "ARG", "PLR2004"]
+# Runs on the VM: output goes to logs, and every URL is a loopback address.
+"worker/*.py" = ["T201", "S310"]
 "**/tests/**" = ["S", "PLR2004", "ARG"]
 
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-packages = ["studio_core", "studio_pipeline", "studio_voice", "studio_assembler", "studio_cli", "studio_testing"]
+packages = ["studio_core", "studio_pipeline", "studio_voice", "studio_assembler", "studio_cli", "studio_colab", "studio_testing"]
 
 [[tool.mypy.overrides]]
 # The last two only exist in the environment of the voice cloning worker.
@@ -54,5 +57,5 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "apps/api", "worker"]
-addopts = "-q -n auto --import-mode=importlib"
+addopts = "-q -n auto --dist worksteal --import-mode=importlib"
 markers = ["media: runs FFmpeg", "models: downloads and runs a speech model"]

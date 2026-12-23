@@ -22,7 +22,7 @@ def make_studio(tmp_path: Path, voice: ToneVoice) -> Iterator[MakeStudio]:
 
     def make(faults: Faults | None = None, *, task_seconds: float = 0.0) -> Studio:
         studio = Studio(
-            Settings(home=tmp_path, provider=ProviderId.SIMULATED),
+            Settings(home=tmp_path, state=tmp_path / "state", provider=ProviderId.SIMULATED),
             FakeProvider(faults=faults, task_seconds=task_seconds),
             {VoiceEngineId.KOKORO: voice},
             transcriber=hears_nothing,

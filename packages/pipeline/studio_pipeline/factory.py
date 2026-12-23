@@ -1,8 +1,8 @@
 """Builds a studio from the environment."""
 
+from studio_colab.provider import ColabProvider
 from studio_core.compute.base import ComputeProvider
 from studio_core.compute.fake import FakeProvider
-from studio_core.errors import StudioError
 from studio_core.schema import VoiceEngineId
 from studio_voice.clone import CloneEngine
 from studio_voice.kokoro import KokoroEngine
@@ -19,7 +19,7 @@ SIMULATED_TASK_SECONDS = 1.5
 def build_provider(settings: Settings) -> ComputeProvider:
     if settings.provider is ProviderId.SIMULATED:
         return FakeProvider(task_seconds=SIMULATED_TASK_SECONDS)
-    raise StudioError("The Colab provider is not available yet.")
+    return ColabProvider(settings.state)
 
 
 def build_studio(settings: Settings | None = None) -> Studio:

@@ -5,7 +5,7 @@ description = "Job orchestration shared by the CLI, the API and the MCP server."
 license = "MIT"
 authors = [{ name = "upoulin" }]
 requires-python = ">=3.12,<3.14"
-dependencies = ["filelock>=3.20", "studio-assembler", "studio-core", "studio-voice"]
+dependencies = ["filelock>=3.20", "studio-assembler", "studio-colab", "studio-core", "studio-voice"]
 
 [build-system]
 requires = ["hatchling"]

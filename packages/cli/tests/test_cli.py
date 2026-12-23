@@ -12,6 +12,7 @@ runner = CliRunner()
 @pytest.fixture(autouse=True)
 def _simulated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("UNSPENT_HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("UNSPENT_PROVIDER", "simulated")
     monkeypatch.setenv("COLUMNS", "200")
 
