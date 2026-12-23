@@ -1,0 +1,15 @@
+[project]
+name = "studio-voice"
+version = "0.1.0"
+description = "Local narration engines."
+license = "MIT"
+authors = [{ name = "upoulin" }]
+requires-python = ">=3.12,<3.14"
+dependencies = ["kokoro-onnx>=0.6", "soundfile>=0.13", "studio-core"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["studio_voice"]

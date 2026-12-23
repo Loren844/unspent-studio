@@ -1,0 +1,58 @@
+[project]
+name = "unspent-studio"
+version = "0.1.0"
+description = "Turn unspent Colab compute units into captioned vertical videos, from your own machine."
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "upoulin" }]
+requires-python = ">=3.12,<3.14"
+dependencies = ["studio-cli"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+studio-core = { workspace = true }
+studio-pipeline = { workspace = true }
+studio-voice = { workspace = true }
+studio-assembler = { workspace = true }
+studio-cli = { workspace = true }
+studio-testing = { workspace = true }
+
+[dependency-groups]
+dev = ["mypy>=1.18", "pytest>=9", "pytest-xdist>=3.8", "ruff>=0.14", "studio-testing"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF", "PTH", "RET", "ARG", "T20", "PL", "TRY", "S"]
+ignore = [
+    "TRY003",  # Error messages are written where they are raised, for the person reading them.
+    "S603",    # Subprocesses always get an argument list, never a shell string.
+    "S607",    # Tools such as ffmpeg and ssh are looked up on PATH on purpose.
+    "PLR0913", # Keyword-only signatures stay readable with more than five arguments.
+]
+
+[tool.ruff.lint.per-file-ignores]
+"packages/testing/**" = ["S101", "ARG", "PLR2004"]
+"**/tests/**" = ["S", "PLR2004", "ARG"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+packages = ["studio_core", "studio_pipeline", "studio_voice", "studio_assembler", "studio_cli", "studio_testing"]
+
+[[tool.mypy.overrides]]
+# The last two only exist in the environment of the voice cloning worker.
+module = ["faster_whisper", "soundfile", "torch", "qwen_tts"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "apps/api", "worker"]
+addopts = "-q -n auto --import-mode=importlib"
+markers = ["media: runs FFmpeg", "models: downloads and runs a speech model"]
