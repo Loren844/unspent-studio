@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Install FFmpeg and the SSH server used by the simulated VM
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg openssh-server
+      - run: uv sync --all-packages --locked
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run mypy worker/watchdog.py worker/bootstrap.py
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/unspent-studio
+            ~/.cache/huggingface
+          key: speech-models-${{ hashFiles('packages/voice/studio_voice/kokoro.py', 'packages/assembler/studio_assembler/timing.py') }}
+      - run: uv run pytest
