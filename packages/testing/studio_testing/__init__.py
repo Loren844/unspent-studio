@@ -21,9 +21,11 @@ class ToneVoice:
 
     def __init__(self) -> None:
         self.spoken: list[str] = []
+        self.loaded = False
 
     def synthesize(self, text: str, language: Language, voice: VoiceConfig, output: Path) -> None:
         self.spoken.append(text)
+        self.loaded = True
         frames = int(len(text.split()) * SECONDS_PER_WORD * RATE)
         samples = (int(9000 * math.sin(i / RATE * 440 * math.tau)) for i in range(frames))
         with wave.open(str(output), "wb") as file:
@@ -31,7 +33,7 @@ class ToneVoice:
             file.writeframes(b"".join(struct.pack("<h", sample) for sample in samples))
 
     def close(self) -> None:
-        pass
+        self.loaded = False
 
 
 def hears_nothing(recording: Path, language: Language) -> list[Word]:

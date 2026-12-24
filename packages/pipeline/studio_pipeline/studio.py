@@ -269,12 +269,13 @@ class Studio:
 
     def start_assembly(self, project_id: str) -> Job:
         check_assembly(self.store.load(project_id).project)
-        return self._launch(
-            project_id,
-            JobKind.ASSEMBLE,
-            1,
-            lambda context: assemble_short(self.store, self._transcriber, context),
-        )
+
+        def work(context: JobContext) -> str:
+            # A voice model takes gigabytes that encoding needs. It is loaded again on demand.
+            self._close_engines()
+            return assemble_short(self.store, self._transcriber, context)
+
+        return self._launch(project_id, JobKind.ASSEMBLE, 1, work)
 
     def jobs(self, project_id: str) -> list[Job]:
         """Newest first. Jobs left behind by a dead process are closed on the way."""
@@ -303,6 +304,9 @@ class Studio:
             thread.cancel_if_running()
         for thread in self._threads.values():
             thread.join()
+        self._close_engines()
+
+    def _close_engines(self) -> None:
         for engine in self._engines.values():
             engine.close()
 

@@ -15,7 +15,16 @@ from studio_core.schema import AssetState, ImageAsset, Review, SceneDraft
 from studio_pipeline.jobs import Job, JobFiles, JobState
 from studio_pipeline.quotes import Approval, RenderKind
 from studio_pipeline.studio import Studio
-from studio_testing import add_project, approve_all, fake, finish, ready_for_videos, render, seen
+from studio_testing import (
+    ToneVoice,
+    add_project,
+    approve_all,
+    fake,
+    finish,
+    ready_for_videos,
+    render,
+    seen,
+)
 
 type MakeStudio = Callable[..., Studio]
 
@@ -376,3 +385,21 @@ def test_replacing_the_music_outdates_the_export(make_studio: MakeStudio, tmp_pa
         assert studio.store.load(project_id).project.export.state is AssetState.PENDING
         finish(studio, studio.start_assembly(project_id))
         assert studio.store.load(project_id).project.export.state is AssetState.DONE
+
+
+def test_the_voice_model_is_unloaded_before_encoding(
+    make_studio: MakeStudio, voice: ToneVoice, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studio = make_studio()
+    project_id = ready_for_videos(studio, scenes=1)
+    finish(studio, render(studio, project_id, VIDEOS))
+    assert voice.loaded
+    loaded_while_encoding: list[bool] = []
+
+    def encode(*_: object) -> str:
+        loaded_while_encoding.append(voice.loaded)
+        return "Done"
+
+    monkeypatch.setattr("studio_pipeline.studio.assemble_short", encode)
+    finish(studio, studio.start_assembly(project_id))
+    assert loaded_while_encoding == [False]
