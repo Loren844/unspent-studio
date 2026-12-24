@@ -7,6 +7,8 @@ export default function config(phase: string): NextConfig {
   const shared: NextConfig = {
     trailingSlash: true,
     images: { unoptimized: true },
+    agentRules: false,
+    experimental: { agentUpgrade: false },
   };
   // A static export cannot have rewrites, and only development needs them: in production the
   // Python server delivers both the pages and the API.

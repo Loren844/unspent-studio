@@ -25,12 +25,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={archivo.variable}>
       <body className="bg-background text-foreground">
-        <StudioProvider>
-          {/* The open project is in the query string, which a static page only knows in the browser. */}
-          <Suspense>
+        {/* The open project is in the query string, which a static page only knows in the browser. */}
+        <Suspense>
+          <StudioProvider>
             <AppFrame>{children}</AppFrame>
-          </Suspense>
-        </StudioProvider>
+          </StudioProvider>
+        </Suspense>
       </body>
     </html>
   );
