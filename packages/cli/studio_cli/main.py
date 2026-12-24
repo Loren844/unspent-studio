@@ -1,16 +1,28 @@
 """The `unspent` command."""
 
 import json
+import threading
+import webbrowser
 from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
 import typer
+import uvicorn
 from pydantic import TypeAdapter, ValidationError
 from rich.table import Table
+from studio_api.app import WEB_BUILD, create_app
 from studio_core.compute.base import Gpu
 from studio_core.errors import StudioError
-from studio_core.schema import AssetState, Language, PresetId, Review, SceneDraft
+from studio_core.schema import (
+    AssetState,
+    CaptionStyle,
+    Language,
+    PresetId,
+    ProjectSettings,
+    Review,
+    SceneDraft,
+)
 from studio_core.timing import scene_seconds
 from studio_pipeline.demo import DEMO_STORYBOARD, DEMO_TITLE, DEMO_TOPIC
 from studio_pipeline.quotes import RenderKind
@@ -18,12 +30,15 @@ from studio_pipeline.settings import ProviderId, Settings
 from studio_pipeline.studio import Studio
 
 from studio_cli.console import approve, console, follow, open_studio
+from studio_cli.doctor import Status, run_checks
+from studio_cli.voices import voices_app
 
 app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
     help="Turn unspent Colab compute units into captioned vertical videos.",
 )
+app.add_typer(voices_app, name="voices")
 
 ProjectId = Annotated[str, typer.Argument(metavar="PROJECT", help="Project id, see `list`.")]
 Yes = Annotated[bool, typer.Option("--yes", "-y", help="Approve the estimate without asking.")]
@@ -121,6 +136,30 @@ def storyboard(
 
 
 @app.command()
+def settings(
+    project_id: ProjectId,
+    *,
+    title: Annotated[str | None, typer.Option()] = None,
+    language: Annotated[Language | None, typer.Option()] = None,
+    preset: Annotated[PresetId | None, typer.Option()] = None,
+    captions: Annotated[CaptionStyle | None, typer.Option()] = None,
+    voice: Annotated[str | None, typer.Option(help="Voice id, see `voices list`.")] = None,
+    speed: Annotated[float | None, typer.Option(min=0.7, max=1.4)] = None,
+) -> None:
+    """Change the voice, look, language or captions. Only affected files are made again."""
+    with open_studio() as studio:
+        loaded = studio.store.load(project_id)
+        changes = ProjectSettings(title=title, language=language, preset=preset, captions=captions)
+        current = loaded.project.voice
+        if voice is not None:
+            changes.voice = studio.find_voice(voice, speed or current.speed)
+        elif speed is not None:
+            changes.voice = current.model_copy(update={"speed": speed})
+        studio.edit(project_id, loaded.etag, settings=changes)
+        console.print("Saved.")
+
+
+@app.command()
 def voice(project_id: ProjectId) -> None:
     """Record the narration, on this machine."""
     with open_studio() as studio:
@@ -197,6 +236,74 @@ def music(
     with open_studio() as studio:
         studio.set_music(project_id, file, gain_db)
         console.print("Music set." if file else "Music removed.")
+
+
+@app.command()
+def account() -> None:
+    """Show the unit balance and the running Colab sessions."""
+    with open_studio() as studio:
+        state = studio.account()
+        if not state.connected:
+            raise StudioError(state.problem or "The account is not reachable.")
+        if studio.provider.simulated:
+            console.print("Simulated provider: no account is used.")
+        if state.balance is not None:
+            console.print(f"Balance: {state.balance:g} units")
+        console.print(f"Running: {', '.join(state.active_sessions) or 'nothing'}")
+
+
+@app.command()
+def stop() -> None:
+    """Release the Colab machine of this studio, if one is still running."""
+    with open_studio() as studio:
+        studio.stop_compute()
+        console.print("Confirmed: no machine started by this studio is running.")
+
+
+@app.command()
+def doctor() -> None:
+    """Check that everything the studio needs is in place."""
+    marks = {
+        Status.OK: "[green]ok[/]",
+        Status.OPTIONAL: "[yellow]--[/]",
+        Status.MISSING: "[red]no[/]",
+    }
+    with open_studio() as studio:
+        checks = run_checks(studio)
+        for check in checks:
+            console.print(f"{marks[check.status]}  [bold]{check.name}[/]  {check.detail}")
+            if check.fix:
+                console.print(f"    {check.fix}")
+        if any(check.status is Status.MISSING for check in checks):
+            raise typer.Exit(1)
+
+
+@app.command()
+def ui(
+    port: Annotated[int, typer.Option(min=1024, max=65535)] = 8420,
+    browser: Annotated[bool, typer.Option(help="Open the page in the default browser.")] = True,
+) -> None:
+    """Open the studio in the browser. Only reachable from this machine."""
+    with open_studio() as studio:
+        if not WEB_BUILD.is_dir():
+            raise StudioError(
+                "The web interface is not built.",
+                hint="Run `pnpm -C apps/web install` and `pnpm -C apps/web build`.",
+            )
+        url = f"http://localhost:{port}"
+        console.print(f"Unspent Studio runs on {url}. Press Ctrl+C to stop it.")
+        if browser:
+            opener = threading.Timer(1, webbrowser.open, [url])
+            opener.daemon = True
+            opener.start()
+        uvicorn.run(
+            create_app(studio),
+            host="127.0.0.1",
+            port=port,
+            log_level="warning",
+            # Open tabs hold a connection. The machine must still be released promptly.
+            timeout_graceful_shutdown=2,
+        )
 
 
 @app.command()

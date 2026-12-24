@@ -5,7 +5,7 @@ description = "Command line interface."
 license = "MIT"
 authors = [{ name = "upoulin" }]
 requires-python = ">=3.12,<3.14"
-dependencies = ["studio-pipeline", "rich>=14", "typer>=0.20"]
+dependencies = ["studio-api", "studio-colab", "studio-core", "studio-pipeline", "studio-voice", "rich>=14", "typer>=0.20", "uvicorn>=0.38"]
 
 [project.scripts]
 unspent = "studio_cli.main:app"

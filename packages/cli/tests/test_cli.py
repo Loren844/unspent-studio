@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from studio_cli.main import app
+from studio_core.media import ffmpeg
 from typer.testing import CliRunner
 
 runner = CliRunner()
@@ -57,6 +58,45 @@ def test_errors_say_what_to_do() -> None:
     assert "no project named 'nope'" in output
     assert "List projects" in output
     assert "Traceback" not in output
+
+
+def test_the_voice_follows_the_language_of_the_project() -> None:
+    run("new", "Tide pools")
+    run("settings", "tide-pools", "--language", "fr", "--captions", "off")
+    output = run("settings", "tide-pools", "--voice", "am-michael", code=1)
+    assert "ff-siwis" in output
+
+
+@pytest.mark.media
+def test_a_voice_is_only_cloned_after_a_yes(tmp_path: Path) -> None:
+    sample = tmp_path / "me.wav"
+    ffmpeg(["-f", "lavfi", "-i", "sine=d=4", str(sample)])
+    add = ("voices", "add", str(sample), "--name", "Me", "--transcript", "Hello there")
+    assert "without consent" in run(*add, code=1, answers="n\n")
+    assert "cloned" not in run("voices", "list")
+    assert "Added me" in run(*add, answers="y\n")
+    run("new", "Tide pools")
+    run("settings", "tide-pools", "--voice", "me")
+    assert "Removed" in run("voices", "remove", "me")
+
+
+@pytest.mark.media
+def test_the_doctor_accepts_this_machine() -> None:
+    assert "draws captions" in run("doctor")
+
+
+def test_the_doctor_explains_what_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    output = run("doctor", code=1)
+    assert "ffmpeg is not installed" in output
+    assert "Install the OpenSSH client" in output
+
+
+def test_account_and_stop_report_the_simulated_provider() -> None:
+    assert "Running: nothing" in run("account")
+    assert "no machine started by this studio" in run("stop")
 
 
 @pytest.mark.models
