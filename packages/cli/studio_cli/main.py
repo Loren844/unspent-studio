@@ -1,6 +1,7 @@
 """The `unspent` command."""
 
 import json
+import os
 import threading
 import webbrowser
 from dataclasses import replace
@@ -24,6 +25,7 @@ from studio_core.schema import (
     SceneDraft,
 )
 from studio_core.timing import scene_seconds
+from studio_mcp.server import create_server
 from studio_pipeline.demo import DEMO_STORYBOARD, DEMO_TITLE, DEMO_TOPIC
 from studio_pipeline.quotes import RenderKind
 from studio_pipeline.settings import ProviderId, Settings
@@ -304,6 +306,20 @@ def ui(
             # Open tabs hold a connection. The machine must still be released promptly.
             timeout_graceful_shutdown=2,
         )
+
+
+@app.command()
+def mcp() -> None:
+    """Serve the studio to an assistant over MCP, on standard input and output."""
+    # Standard output belongs to the protocol.
+    console.stderr = True
+    try:
+        with open_studio() as studio:
+            create_server(studio).run("stdio")
+    except typer.Exit as stopped:
+        # The machine is released by now. A normal exit would wait for the SDK's thread, which
+        # stays blocked reading standard input until the client closes it.
+        os._exit(stopped.exit_code)
 
 
 @app.command()

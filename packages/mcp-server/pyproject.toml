@@ -1,0 +1,15 @@
+[project]
+name = "studio-mcp"
+version = "0.1.0"
+description = "MCP server that lets an assistant drive the studio."
+license = "MIT"
+authors = [{ name = "upoulin" }]
+requires-python = ">=3.12,<3.14"
+dependencies = ["mcp>=2.4,<3", "pillow>=11", "studio-core", "studio-pipeline"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["studio_mcp"]

@@ -17,6 +17,7 @@ members = ["apps/api", "packages/*"]
 [tool.uv.sources]
 studio-core = { workspace = true }
 studio-api = { workspace = true }
+studio-mcp = { workspace = true }
 studio-pipeline = { workspace = true }
 studio-voice = { workspace = true }
 studio-assembler = { workspace = true }
@@ -49,7 +50,7 @@ ignore = [
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-packages = ["studio_api", "studio_core", "studio_pipeline", "studio_voice", "studio_assembler", "studio_cli", "studio_colab", "studio_testing"]
+packages = ["studio_api", "studio_core", "studio_pipeline", "studio_voice", "studio_assembler", "studio_cli", "studio_colab", "studio_mcp", "studio_testing"]
 
 [[tool.mypy.overrides]]
 # The last two only exist in the environment of the voice cloning worker.

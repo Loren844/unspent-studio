@@ -1,0 +1,231 @@
+import asyncio
+import json
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+import pytest
+from mcp import Client
+from mcp.client import ClientRequestContext
+from mcp_types import ElicitRequestFormParams, ElicitRequestParams, ElicitResult, TextContent
+from studio_core.compute.fake import FakeProvider
+from studio_core.media import probe
+from studio_core.schema import VoiceEngineId
+from studio_mcp.server import create_server
+from studio_pipeline.settings import ProviderId, Settings
+from studio_pipeline.studio import Studio
+from studio_testing import ToneVoice, fake, hears_nothing
+
+SCENES = [
+    {"narration": "One short line here.", "image_prompt": "A pool"},
+    {"narration": "And a second one.", "image_prompt": "A wave"},
+]
+
+
+@pytest.fixture
+def studio(tmp_path: Path) -> Iterator[Studio]:
+    studio = Studio(
+        Settings(home=tmp_path, state=tmp_path / "state", provider=ProviderId.SIMULATED),
+        FakeProvider(),
+        {VoiceEngineId.KOKORO: ToneVoice()},
+        transcriber=hears_nothing,
+        poll_seconds=0.01,
+    )
+    yield studio
+    studio.close()
+
+
+class Person:
+    """Answers the questions the client shows, and remembers them."""
+
+    def __init__(self, *, agrees: bool = True) -> None:
+        self.agrees = agrees
+        self.questions: list[str] = []
+
+    async def __call__(
+        self, context: ClientRequestContext, params: ElicitRequestParams
+    ) -> ElicitResult:
+        assert isinstance(params, ElicitRequestFormParams)
+        self.questions.append(params.message)
+        return ElicitResult(action="accept", content={"confirm": self.agrees})
+
+
+class Assistant:
+    def __init__(self, client: Client) -> None:
+        self._client = client
+
+    async def call(self, tool: str, **arguments: Any) -> Any:
+        result = await self._client.call_tool(tool, arguments)
+        assert not result.is_error, result.content
+        structured = result.structured_content
+        return structured if structured is not None else result.content
+
+    async def refused(self, tool: str, **arguments: Any) -> str:
+        result = await self._client.call_tool(tool, arguments)
+        assert result.is_error, result
+        [content] = result.content
+        assert isinstance(content, TextContent)
+        return content.text
+
+    async def finish(self, job: dict[str, Any]) -> dict[str, Any]:
+        status: dict[str, Any] = await self.call(
+            "get_status", project_id=job["project_id"], job_id=job["job_id"], wait_seconds=50
+        )
+        assert status["state"] == "done", status
+        return status
+
+    async def write_project(self) -> None:
+        created = await self.call("create_project", title="Tide pools")
+        await self.call(
+            "set_storyboard", project_id="tide-pools", version=created["version"], scenes=SCENES
+        )
+
+
+@asynccontextmanager
+async def connect(studio: Studio, person: Person | None, mode: str) -> AsyncIterator[Assistant]:
+    async with Client(create_server(studio), elicitation_callback=person, mode=mode) as client:
+        yield Assistant(client)
+
+
+@pytest.mark.media
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+def test_an_assistant_makes_a_video(studio: Studio, mode: str) -> None:
+    person = Person()
+
+    async def scenario() -> str:
+        async with connect(studio, person, mode) as assistant:
+            await assistant.write_project()
+            project = {"project_id": "tide-pools"}
+            await assistant.finish(await assistant.call("generate_voice", **project))
+            for kind, tool in (("keyframes", "render_keyframes"), ("videos", "render_videos")):
+                cost = await assistant.call("estimate_cost", kind=kind, **project)
+                job = await assistant.call(
+                    tool,
+                    quote_id=cost["quote_id"],
+                    max_units=cost["suggested_max_units"],
+                    **project,
+                )
+                status = await assistant.finish(job)
+                assert status["machine_stopped"]
+                if kind == "keyframes":
+                    content = await assistant.call("view_keyframes", **project)
+                    assert [block.type for block in content] == ["text", "image"] * 2
+                    await assistant.call(
+                        "approve_keyframes", approve=["s1", "s2"], reject=[], **project
+                    )
+            await assistant.finish(await assistant.call("assemble_short", **project))
+            finished = await assistant.call("get_project", **project)
+            assert finished["next_step"].startswith("Finished")
+            return str(finished["export_file"])
+
+    export = probe(Path(asyncio.run(scenario())))
+    assert (export.width, export.height, export.audio_codec) == (1080, 1920, "aac")
+    assert len(person.questions) == 3
+    assert "2 keyframes" in person.questions[0]
+    assert "nothing is spent" in person.questions[0]
+
+
+def test_nothing_is_rendered_when_the_person_says_no(studio: Studio) -> None:
+    async def scenario() -> None:
+        async with connect(studio, Person(agrees=False), "auto") as assistant:
+            await assistant.write_project()
+            cost = await assistant.call("estimate_cost", project_id="tide-pools", kind="keyframes")
+            # The assistant claims an agreement. The person is asked anyway.
+            answer = await assistant.refused(
+                "render_keyframes",
+                project_id="tide-pools",
+                quote_id=cost["quote_id"],
+                max_units=50,
+                user_confirmed=True,
+            )
+            assert "said no" in answer
+
+    asyncio.run(scenario())
+    assert fake(studio).submitted == []
+    assert studio.jobs("tide-pools") == []
+
+
+def test_a_client_that_cannot_ask_must_relay_an_agreement(studio: Studio) -> None:
+    async def scenario() -> None:
+        async with connect(studio, None, "auto") as assistant:
+            await assistant.write_project()
+            cost = await assistant.call("estimate_cost", project_id="tide-pools", kind="keyframes")
+            request = {
+                "project_id": "tide-pools",
+                "quote_id": cost["quote_id"],
+                "max_units": cost["suggested_max_units"],
+            }
+            answer = await assistant.refused("render_keyframes", **request)
+            assert "Ask them: Render 2 keyframes" in answer
+            assert studio.jobs("tide-pools") == []
+            job = await assistant.call("render_keyframes", user_confirmed=True, **request)
+            await assistant.finish(job)
+            answer = await assistant.refused(
+                "approve_keyframes", project_id="tide-pools", approve=["s1"], reject=[]
+            )
+            assert "agree first" in answer
+
+    asyncio.run(scenario())
+
+
+def test_an_estimate_is_void_after_an_edit(studio: Studio) -> None:
+    async def scenario() -> None:
+        person = Person()
+        async with connect(studio, person, "auto") as assistant:
+            await assistant.write_project()
+            cost = await assistant.call("estimate_cost", project_id="tide-pools", kind="keyframes")
+            project = await assistant.call("get_project", project_id="tide-pools")
+            await assistant.call(
+                "set_storyboard",
+                project_id="tide-pools",
+                version=project["version"],
+                scenes=SCENES[:1],
+            )
+            answer = await assistant.refused(
+                "render_keyframes", project_id="tide-pools", quote_id=cost["quote_id"], max_units=50
+            )
+            assert "estimate_cost again" in answer
+            assert person.questions == []
+            stale = await assistant.refused(
+                "set_storyboard",
+                project_id="tide-pools",
+                version=project["version"],
+                scenes=SCENES,
+            )
+            assert "changed" in stale
+
+    asyncio.run(scenario())
+
+
+def test_long_work_returns_at_once_and_can_be_cancelled(studio: Studio) -> None:
+    fake(studio)._task_seconds = 60
+
+    async def scenario() -> dict[str, Any]:
+        async with connect(studio, Person(), "auto") as assistant:
+            await assistant.write_project()
+            cost = await assistant.call("estimate_cost", project_id="tide-pools", kind="keyframes")
+            job = await assistant.call(
+                "render_keyframes", project_id="tide-pools", quote_id=cost["quote_id"], max_units=50
+            )
+            assert job["state"] == "running"
+            target = {"project_id": "tide-pools", "job_id": job["job_id"]}
+            while (await assistant.call("get_status", **target))["machine_stopped"] is None:
+                await asyncio.sleep(0.01)
+            await assistant.call("cancel", **target)
+            status: dict[str, Any] = await assistant.call("get_status", wait_seconds=30, **target)
+            return status
+
+    status = asyncio.run(scenario())
+    assert status["state"] == "cancelled"
+    assert status["machine_stopped"]
+
+
+def test_every_tool_is_described_and_the_injected_decision_is_hidden(studio: Studio) -> None:
+    async def scenario() -> list[Any]:
+        async with Client(create_server(studio)) as client:
+            return list((await client.list_tools()).tools)
+
+    tools = asyncio.run(scenario())
+    assert all(tool.description for tool in tools)
+    assert "decision" not in json.dumps([tool.input_schema for tool in tools])
