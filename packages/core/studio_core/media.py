@@ -1,6 +1,7 @@
 """Thin wrappers around FFmpeg and ffprobe."""
 
 import json
+import re
 import shutil
 import subprocess
 from collections.abc import Sequence
@@ -43,6 +44,13 @@ def ffmpeg(arguments: Sequence[str]) -> str:
         detail = result.stderr.strip().splitlines()[-1:] or ["no output"]
         raise StudioError(f"FFmpeg failed: {detail[0]}")
     return result.stderr
+
+
+def ffmpeg_filters() -> set[str]:
+    """Names of the filters this FFmpeg build was compiled with."""
+    listing = _run(["ffmpeg", "-hide_banner", "-filters"]).stdout
+    # Lines look like " .. ass   V->V   Render ASS subtitles...", after a legend.
+    return set(re.findall(r"^ \S+ (\w+) +\S+->\S+", listing, re.MULTILINE))
 
 
 def probe(path: Path) -> MediaInfo:

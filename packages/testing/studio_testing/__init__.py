@@ -49,7 +49,7 @@ def add_project(studio: Studio, scenes: int = 3) -> str:
         SceneDraft(narration=f"This is line number {n}.", image_prompt=f"Pool {n}")
         for n in range(1, scenes + 1)
     ]
-    studio.set_storyboard(created.project.id, created.etag, drafts)
+    studio.edit(created.project.id, created.etag, scenes=drafts)
     return created.project.id
 
 

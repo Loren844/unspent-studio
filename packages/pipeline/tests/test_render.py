@@ -122,7 +122,7 @@ def test_an_approval_is_void_once_the_storyboard_changes(make_studio: MakeStudio
     quote = studio.quote(project_id, KEYFRAMES)
     loaded = studio.store.load(project_id)
     drafts = [SceneDraft(narration="Other", image_prompt="Other")]
-    studio.set_storyboard(project_id, loaded.etag, drafts)
+    studio.edit(project_id, loaded.etag, scenes=drafts)
     with pytest.raises(ApprovalError, match="Nothing was started"):
         studio.start_render(project_id, KEYFRAMES, Approval(quote.id, quote.gpu, 100))
     assert fake(studio).submitted == []
@@ -147,7 +147,7 @@ def test_an_edit_made_during_a_render_wins(make_studio: MakeStudio) -> None:
         time.sleep(0.01)
     loaded = studio.store.load(project_id)
     draft = SceneDraft(id="s1", narration="This is line number 1.", image_prompt="New idea")
-    studio.set_storyboard(project_id, loaded.etag, [draft])
+    studio.edit(project_id, loaded.etag, scenes=[draft])
     finish(studio, job)
     [scene] = studio.store.load(project_id).project.scenes
     assert scene.image_prompt == "New idea"
@@ -217,7 +217,7 @@ def test_a_narration_fix_reuses_the_clip_when_its_length_holds(make_studio: Make
     loaded = studio.store.load(project_id)
     clip = loaded.project.scenes[0].video.path
     fixed = SceneDraft(id="s1", narration="This was line number 1.", image_prompt="Pool 1")
-    studio.set_storyboard(project_id, loaded.etag, [fixed])
+    studio.edit(project_id, loaded.etag, scenes=[fixed])
     finish(studio, studio.start_voice(project_id))
     scene = studio.store.load(project_id).project.scenes[0]
     assert scene.video.state is AssetState.DONE
@@ -231,7 +231,7 @@ def test_a_much_longer_narration_needs_a_new_clip(make_studio: MakeStudio) -> No
     loaded = studio.store.load(project_id)
     longer = "This is line number one and it now goes on for longer."
     draft = SceneDraft(id="s1", narration=longer, image_prompt="Pool 1")
-    studio.set_storyboard(project_id, loaded.etag, [draft])
+    studio.edit(project_id, loaded.etag, scenes=[draft])
     finish(studio, studio.start_voice(project_id))
     scene = studio.store.load(project_id).project.scenes[0]
     assert scene.image.review is Review.APPROVED

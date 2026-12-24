@@ -40,7 +40,7 @@ def demo() -> None:
     with open_studio(settings) as studio:
         created = studio.create_project(DEMO_TITLE, topic=DEMO_TOPIC)
         project_id = created.project.id
-        studio.set_storyboard(project_id, created.etag, DEMO_STORYBOARD)
+        studio.edit(project_id, created.etag, scenes=DEMO_STORYBOARD)
         console.print("The first run downloads two small speech models (about 290 MB).")
         follow(studio, studio.start_voice(project_id))
         _render(studio, project_id, RenderKind.KEYFRAMES, yes=True)
@@ -116,7 +116,7 @@ def storyboard(
             location = ".".join(str(part) for part in problem["loc"])
             raise StudioError(f"{file.name} is not valid: {location} {problem['msg']}.") from error
         loaded = studio.store.load(project_id)
-        saved = studio.set_storyboard(project_id, loaded.etag, drafts)
+        saved = studio.edit(project_id, loaded.etag, scenes=drafts)
         console.print(f"Saved {len(saved.project.scenes)} scenes.")
 
 

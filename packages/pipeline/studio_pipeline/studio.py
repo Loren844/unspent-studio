@@ -28,10 +28,11 @@ from studio_core.schema import (
     Review,
     SceneDraft,
     VoiceConfig,
+    VoiceEngineId,
 )
 from studio_core.store import LoadedProject, ProjectStore
 from studio_voice.catalog import voices_for
-from studio_voice.library import VoiceLibrary
+from studio_voice.library import ClonedVoice, VoiceLibrary
 
 from studio_pipeline.jobs import (
     Job,
@@ -96,8 +97,7 @@ class Studio:
         preset: PresetId = PresetId.CINEMATIC,
     ) -> LoadedProject:
         look = PRESETS[preset]
-        # Preset voices are English. Other languages start with their first voice.
-        voice = look.voice if language is Language.ENGLISH else voices_for(language)[0].id
+        voice = _default_voice(language, preset)
         return self.store.create(
             lambda project_id: Project(
                 id=project_id,
@@ -111,13 +111,41 @@ class Studio:
             title=title,
         )
 
-    def edit_settings(self, project_id: str, etag: str, settings: ProjectSettings) -> LoadedProject:
-        return self.store.edit(project_id, etag, lambda project: apply_settings(project, settings))
-
-    def set_storyboard(
-        self, project_id: str, etag: str, drafts: Sequence[SceneDraft]
+    def edit(
+        self,
+        project_id: str,
+        etag: str,
+        *,
+        settings: ProjectSettings | None = None,
+        scenes: Sequence[SceneDraft] | None = None,
     ) -> LoadedProject:
-        return self.store.edit(project_id, etag, lambda project: apply_storyboard(project, drafts))
+        """Apply a user edit based on the version identified by `etag`."""
+
+        def change(project: Project) -> None:
+            if settings is not None:
+                self._apply_settings(project, settings)
+            if scenes is not None:
+                apply_storyboard(project, scenes)
+
+        return self.store.edit(project_id, etag, change)
+
+    def _apply_settings(self, project: Project, settings: ProjectSettings) -> None:
+        language = project.language
+        apply_settings(project, settings)
+        if (
+            project.language is not language
+            and settings.voice is None
+            and project.voice.engine is VoiceEngineId.KOKORO
+        ):
+            voice = _default_voice(project.language, project.preset)
+            project.voice = project.voice.model_copy(update={"voice": voice})
+        if settings.voice is not None or settings.language is not None:
+            self._check_voice(project.voice, project.language)
+
+    def delete_project(self, project_id: str) -> None:
+        if any(job.state is JobState.RUNNING for job in self.jobs(project_id)):
+            raise NotReadyError("A job is running for this project.", hint="Cancel it first.")
+        self.store.delete(project_id)
 
     def review_keyframes(
         self, project_id: str, scene_ids: Sequence[str], decision: Review
@@ -141,6 +169,44 @@ class Studio:
         shutil.copyfile(source, target)
         music = Music(path=name, gain_db=gain_db)
         self.store.update(project_id, lambda project: setattr(project, "music", music))
+
+    # Voices
+
+    def find_voice(self, voice_id: str, speed: float = 1.0) -> VoiceConfig:
+        """Settings for a built-in or cloned voice, whichever has this id."""
+        cloned = any(voice.id == voice_id for voice in self.voices.list())
+        engine = VoiceEngineId.CLONE if cloned else VoiceEngineId.KOKORO
+        return VoiceConfig(engine=engine, voice=voice_id, speed=speed)
+
+    def _check_voice(self, voice: VoiceConfig, language: Language) -> None:
+        if voice.engine is VoiceEngineId.CLONE:
+            self.voices.get(voice.voice)
+            return
+        known = [item.id for item in voices_for(language)]
+        if voice.voice not in known:
+            raise StudioError(
+                f"There is no voice '{voice.voice}' for the language '{language.value}'.",
+                hint=f"Use one of: {', '.join(known)}.",
+            )
+
+    def preview_voice(
+        self, text: str, language: Language, voice: VoiceConfig, output: Path
+    ) -> None:
+        self._check_voice(voice, language)
+        self._engines[voice.engine].synthesize(text, language, voice, output)
+
+    def add_voice(
+        self, recording: Path, *, name: str, language: Language, transcript: str, consent: bool
+    ) -> ClonedVoice:
+        """Clone a voice. Without a transcript, the recording is transcribed on this machine."""
+        if consent and not transcript.strip():
+            words = self._transcriber(recording, language)
+            transcript = " ".join(word.text for word in words)
+            if not transcript:
+                raise StudioError("No speech was recognized in the sample.")
+        return self.voices.add(
+            recording, name=name, language=language, transcript=transcript, consent=consent
+        )
 
     # Compute
 
@@ -296,3 +362,8 @@ class Studio:
             yield
         finally:
             lock.release()
+
+
+def _default_voice(language: Language, preset: PresetId) -> str:
+    """Preset voices are English. Other languages start with their first voice."""
+    return PRESETS[preset].voice if language is Language.ENGLISH else voices_for(language)[0].id
