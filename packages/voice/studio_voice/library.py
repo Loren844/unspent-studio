@@ -1,5 +1,6 @@
 """The user's own cloned voices, stored next to the projects and never uploaded."""
 
+import hashlib
 import re
 import shutil
 import tempfile
@@ -62,8 +63,13 @@ class VoiceLibrary:
                 f"The sample lasts {seconds:.1f} s.",
                 hint=f"Record between {MIN_SAMPLE_SECONDS:.0f} and {MAX_SAMPLE_SECONDS:.0f} s.",
             )
+        # The id identifies what the voice is made of, so replacing it outdates old narration.
+        digest = hashlib.sha256(transcript.encode() + recording.read_bytes()).hexdigest()[:6]
+        voice_id = f"{slugify(name)}-{digest}"
+        if self._folder(voice_id).exists():
+            raise StudioError("This recording is already in your voices.")
         voice = ClonedVoice(
-            id=self._free_id(name),
+            id=voice_id,
             name=name,
             language=language,
             transcript=transcript,
@@ -92,11 +98,3 @@ class VoiceLibrary:
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", voice_id):
             raise NotFoundError(f"There is no cloned voice named '{voice_id}'.")
         return self.root / voice_id
-
-    def _free_id(self, name: str) -> str:
-        base = slugify(name)
-        candidate, number = base, 1
-        while (self.root / candidate).exists():
-            number += 1
-            candidate = f"{base}-{number}"
-        return candidate

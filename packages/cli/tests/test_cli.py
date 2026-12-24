@@ -74,10 +74,11 @@ def test_a_voice_is_only_cloned_after_a_yes(tmp_path: Path) -> None:
     add = ("voices", "add", str(sample), "--name", "Me", "--transcript", "Hello there")
     assert "without consent" in run(*add, code=1, answers="n\n")
     assert "cloned" not in run("voices", "list")
-    assert "Added me" in run(*add, answers="y\n")
+    added = re.search(r"Added (me-\w+)", run(*add, answers="y\n"))
+    assert added
     run("new", "Tide pools")
-    run("settings", "tide-pools", "--voice", "me")
-    assert "Removed" in run("voices", "remove", "me")
+    run("settings", "tide-pools", "--voice", added.group(1))
+    assert "Removed" in run("voices", "remove", added.group(1))
 
 
 @pytest.mark.media

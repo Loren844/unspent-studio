@@ -15,11 +15,12 @@ def install_file(partial: Path, folder: Path, destination: str, *, replaces: str
     """Move a finished file into place and delete the one it replaces.
 
     File names contain the fingerprint, so a changed asset gets a new URL and no browser cache
-    ever shows the old one.
+    ever shows the old one. Safe to call again after a success.
     """
     target = folder / destination
     target.parent.mkdir(parents=True, exist_ok=True)
-    partial.replace(target)
+    if partial.exists():
+        partial.replace(target)
     if replaces is not None and replaces != destination:
         (folder / replaces).unlink(missing_ok=True)
     return destination

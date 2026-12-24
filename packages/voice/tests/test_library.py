@@ -31,11 +31,24 @@ def test_cloning_without_consent_stores_nothing(tmp_path: Path, recording: Path)
 
 def test_a_voice_records_the_consent_given(tmp_path: Path, recording: Path) -> None:
     library = VoiceLibrary(tmp_path / "voices")
-    assert [add(library, recording), add(library, recording)] == ["my-voice", "my-voice-2"]
-    assert "permission" in library.get("my-voice").consent
-    assert probe(library.sample("my-voice")).audio_codec == "pcm_s16le"
-    library.remove("my-voice")
-    assert [voice.id for voice in library.list()] == ["my-voice-2"]
+    voice_id = add(library, recording)
+    assert "permission" in library.get(voice_id).consent
+    assert probe(library.sample(voice_id)).audio_codec == "pcm_s16le"
+    with pytest.raises(StudioError, match="already in your voices"):
+        add(library, recording)
+    library.remove(voice_id)
+    assert library.list() == []
+
+
+def test_a_replaced_voice_gets_another_id(tmp_path: Path, recording: Path) -> None:
+    library = VoiceLibrary(tmp_path / "voices")
+    first = add(library, recording)
+    library.remove(first)
+    ffmpeg(["-f", "lavfi", "-i", "sine=f=500:d=4", str(recording)])
+    second = add(library, recording)
+    assert first.startswith("my-voice-")
+    assert second.startswith("my-voice-")
+    assert first != second
 
 
 def test_a_sample_that_is_too_short_is_refused(tmp_path: Path) -> None:

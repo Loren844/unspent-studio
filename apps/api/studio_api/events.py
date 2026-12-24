@@ -4,11 +4,11 @@ Events come from watching the files, not from hooks in the code. A render starte
 by an assistant through MCP therefore shows up in the browser exactly like one started there.
 """
 
-import asyncio
 import logging
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+from anyio import sleep, to_thread
 from studio_core.errors import StudioError
 from studio_pipeline.studio import Studio
 
@@ -36,15 +36,15 @@ def _stamps(root: Path) -> dict[Path, _Stamp]:
 async def watch(studio: Studio) -> AsyncIterator[Event]:
     """Yield an event for every project or job file that changes from now on."""
     root = studio.settings.projects
-    seen = await asyncio.to_thread(_stamps, root)
+    seen = await to_thread.run_sync(_stamps, root)
     while True:
-        await asyncio.sleep(_POLL_SECONDS)
-        current = await asyncio.to_thread(_stamps, root)
+        await sleep(_POLL_SECONDS)
+        current = await to_thread.run_sync(_stamps, root)
         changed = [path for path, stamp in current.items() if seen.get(path) != stamp]
         seen = current
         for path in changed:
             try:
-                yield await asyncio.to_thread(_describe, studio, path)
+                yield await to_thread.run_sync(_describe, studio, path)
             except StudioError as error:
                 # For instance a hand edit in progress. The next save triggers a new event.
                 logger.warning("Skipped a change: %s", error)

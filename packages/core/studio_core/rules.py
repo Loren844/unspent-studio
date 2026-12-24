@@ -4,7 +4,7 @@ import secrets
 from collections.abc import Sequence
 from pathlib import Path
 
-from studio_core.errors import NotFoundError, NotReadyError
+from studio_core.errors import ConflictError, NotFoundError, NotReadyError
 from studio_core.fingerprints import (
     export_fingerprint,
     image_fingerprint,
@@ -115,13 +115,24 @@ def require_scene(project: Project, scene_id: str) -> Scene:
     return scene
 
 
-def review_keyframe(project: Project, scene_id: str, decision: Review) -> None:
-    """Record a human decision. Rejecting picks a new seed so the next render differs."""
+def review_keyframe(
+    project: Project, scene_id: str, seen_fingerprint: str, decision: Review
+) -> None:
+    """Record a human decision about the keyframe they saw, identified by its fingerprint.
+
+    Rejecting picks a new seed so the next render differs.
+    """
     scene = require_scene(project, scene_id)
     if scene.image.state is not AssetState.DONE:
         raise NotReadyError(
             f"Scene {scene.order} has no finished keyframe to review.",
             hint="Render the keyframes first.",
+        )
+    if scene.image.fingerprint != seen_fingerprint:
+        raise ConflictError(
+            f"The keyframe of scene {scene.order} changed since it was shown. "
+            "No decision was recorded.",
+            hint="Look at the new one first.",
         )
     if decision is Review.REJECTED:
         scene.seed = new_seed()

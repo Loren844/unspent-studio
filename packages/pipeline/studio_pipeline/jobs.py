@@ -191,9 +191,13 @@ class JobThread:
                 error = f"Unexpected error: {failure!r}. See the log for details."
         try:
             self._on_finish(self._context.job)
-        finally:
+        except StudioError:
+            logger.exception("Could not reset the unfinished files of job %s", self.job_id)
+        try:
             self._context.replace(
                 state=state, message=message, error=error, finished_at=datetime.now(UTC)
             )
             self._files.clean(self.job_id)
+        finally:
+            # A free lock lets any process close the job if its last state could not be written.
             self._lock.release()

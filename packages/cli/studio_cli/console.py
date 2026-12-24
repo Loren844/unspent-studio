@@ -85,6 +85,8 @@ def approve(quote: Quote, *, yes: bool, max_units: float | None) -> Approval:
     for note in estimate.notes:
         console.print(f"[dim]{note}[/]")
     limit = quote.suggested_max_units if max_units is None else max_units
-    if not yes and not typer.confirm(f"Start, and stop at {limit:g} units whatever happens?"):
+    approval = Approval(quote_id=quote.id, gpu=quote.gpu, max_units=limit)
+    question = f"Start, and stop at {limit:g} units or {approval.max_minutes:g} minutes at most?"
+    if not yes and not typer.confirm(question):
         raise typer.Exit(1)
-    return Approval(quote_id=quote.id, gpu=quote.gpu, max_units=limit)
+    return approval

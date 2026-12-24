@@ -1,9 +1,10 @@
 """The studio's use cases. The CLI, the API and the MCP server are thin layers over this class."""
 
+import hashlib
 import logging
 import shutil
 import threading
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -61,9 +62,14 @@ from studio_pipeline.quotes import (
     require_tasks,
 )
 from studio_pipeline.render import RenderBatch
+from studio_pipeline.results import recover_unrecorded
 from studio_pipeline.settings import Settings
 
 logger = logging.getLogger(__name__)
+
+
+class MachineBusyError(NotReadyError):
+    """Another batch holds the machine."""
 
 
 class Studio:
@@ -148,27 +154,34 @@ class Studio:
         self.store.delete(project_id)
 
     def review_keyframes(
-        self, project_id: str, scene_ids: Sequence[str], decision: Review
+        self, project_id: str, seen: Mapping[str, str], decision: Review
     ) -> LoadedProject:
+        """Record a decision. `seen` maps scene ids to the fingerprint of the picture shown."""
+
         def change(project: Project) -> None:
-            for scene_id in scene_ids:
-                review_keyframe(project, scene_id, decision)
+            for scene_id, fingerprint in seen.items():
+                review_keyframe(project, scene_id, fingerprint, decision)
 
         return self.store.update(project_id, change)
 
     def set_music(self, project_id: str, source: Path | None, gain_db: float = -20.0) -> None:
         """Copy a track the user has the rights to into the project, or remove it."""
-        if source is None:
-            self.store.update(project_id, lambda project: setattr(project, "music", None))
-            return
-        if probe(source).audio_codec is None:
-            raise StudioError(f"{source.name} has no audio.")
-        name = f"music/track{source.suffix.lower()}"
-        target = self.store.folder(project_id) / name
-        target.parent.mkdir(exist_ok=True)
-        shutil.copyfile(source, target)
-        music = Music(path=name, gain_db=gain_db)
+        folder = self.store.folder(project_id)
+        music = None
+        if source is not None:
+            if probe(source).audio_codec is None:
+                raise StudioError(f"{source.name} has no audio.")
+            with source.open("rb") as file:
+                digest = hashlib.file_digest(file, "sha256").hexdigest()[:16]
+            # The hash tells the export that the track changed, even under the same file name.
+            music = Music(path=f"music/{digest}{source.suffix.lower()}", gain_db=gain_db)
+            target = folder / music.path
+            target.parent.mkdir(exist_ok=True)
+            shutil.copyfile(source, target)
+        previous = self.store.load(project_id).project.music
         self.store.update(project_id, lambda project: setattr(project, "music", music))
+        if previous is not None and (music is None or previous.path != music.path):
+            (folder / previous.path).unlink(missing_ok=True)
 
     # Voices
 
@@ -214,6 +227,7 @@ class Studio:
         return self.provider.account()
 
     def quote(self, project_id: str, kind: RenderKind, gpu: Gpu | None = None) -> Quote:
+        recover_unrecorded(self.store, project_id)
         loaded = self.store.load(project_id)
         tasks = build_tasks(loaded.project, loaded.root, kind)
         require_tasks(loaded.project, tasks, kind)
@@ -329,15 +343,22 @@ class Studio:
             if job.state is not JobState.RUNNING:
                 return job
             logger.warning("Job %s was interrupted; cleaning up", job.id)
-            session = job.session
+            session, problem = job.session, None
             if session is not None and not session.stopped:
-                self.stop_compute()
-                session = session.model_copy(update={"stopped": True})
+                try:
+                    self.stop_compute()
+                    session = session.model_copy(update={"stopped": True})
+                except MachineBusyError:
+                    # Starting that batch releases what this job left. Look again afterwards.
+                    return job
+                except StudioError as error:
+                    problem = str(error)
             self._release_assets(job)
             closed = job.model_copy(
                 update={
                     "state": JobState.INTERRUPTED,
                     "message": "Interrupted. Run the step again to continue where it stopped.",
+                    "error": problem,
                     "session": session,
                 }
             )
@@ -355,7 +376,7 @@ class Studio:
         try:
             lock.acquire(timeout=0)
         except Timeout as error:
-            raise NotReadyError(
+            raise MachineBusyError(
                 "Another project is using the machine.", hint="Wait for its batch to finish."
             ) from error
         try:

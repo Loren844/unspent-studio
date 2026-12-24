@@ -27,6 +27,8 @@ from studio_core.schema import Project, Review
 
 from studio_pipeline.tasks import image_task, video_task
 
+DEFAULT_MAX_MINUTES = 120.0
+
 
 class RenderKind(StrEnum):
     KEYFRAMES = "keyframes"
@@ -50,7 +52,7 @@ class Approval:
     quote_id: str
     gpu: Gpu
     max_units: float
-    max_minutes: float = 120.0
+    max_minutes: float = DEFAULT_MAX_MINUTES
     allow_fallback: bool = True
     """Switch to a smaller GPU, within the same limits, when the chosen one is unavailable."""
 
@@ -110,6 +112,10 @@ def check_approval(quote: Quote, approval: Approval) -> SessionLimits:
             "The work changed since this cost was approved. Nothing was started.",
             hint="Ask for a new estimate and approve it.",
         )
+    # NaN fails every comparison and infinity passes them all: neither is a limit.
+    for limit in (approval.max_units, approval.max_minutes):
+        if not math.isfinite(limit) or limit <= 0:
+            raise ApprovalError("The unit and time limits must be positive numbers.")
     if approval.max_units < quote.estimate.units:
         raise ApprovalError(
             f"The limit of {approval.max_units:g} units is below the estimate of "

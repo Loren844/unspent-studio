@@ -1,17 +1,21 @@
+import errno
+import math
 import threading
 import time
 from collections import Counter
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
-from studio_core.compute.base import Gpu
+from studio_core.compute.base import Gpu, StopNotConfirmedError
 from studio_core.compute.fake import Faults
-from studio_core.errors import ApprovalError, NotReadyError
-from studio_core.schema import AssetState, Review, SceneDraft
-from studio_pipeline.jobs import JobFiles, JobState
+from studio_core.errors import ApprovalError, ConflictError, NotReadyError
+from studio_core.media import ffmpeg
+from studio_core.schema import AssetState, ImageAsset, Review, SceneDraft
+from studio_pipeline.jobs import Job, JobFiles, JobState
 from studio_pipeline.quotes import Approval, RenderKind
 from studio_pipeline.studio import Studio
-from studio_testing import add_project, approve_all, fake, finish, ready_for_videos, render
+from studio_testing import add_project, approve_all, fake, finish, ready_for_videos, render, seen
 
 type MakeStudio = Callable[..., Studio]
 
@@ -135,7 +139,7 @@ def test_videos_need_an_approved_keyframe(make_studio: MakeStudio) -> None:
     finish(studio, render(studio, project_id, KEYFRAMES))
     with pytest.raises(NotReadyError, match="not approved yet: scene 1, 2, 3"):
         studio.quote(project_id, VIDEOS)
-    studio.review_keyframes(project_id, ["s2"], Review.APPROVED)
+    studio.review_keyframes(project_id, seen(studio, project_id, "s2"), Review.APPROVED)
     assert studio.quote(project_id, VIDEOS).scene_ids == ("s2",)
 
 
@@ -242,6 +246,133 @@ def test_approving_all_then_rejecting_one(make_studio: MakeStudio) -> None:
     studio = make_studio()
     project_id = ready_for_videos(studio)
     approve_all(studio, project_id)
-    studio.review_keyframes(project_id, ["s2"], Review.REJECTED)
+    studio.review_keyframes(project_id, seen(studio, project_id, "s2"), Review.REJECTED)
     assert studio.quote(project_id, KEYFRAMES).scene_ids == ("s2",)
     assert studio.quote(project_id, VIDEOS).scene_ids == ("s1", "s3")
+
+
+def test_a_full_disk_does_not_keep_the_machine_running(
+    make_studio: MakeStudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studio = make_studio()
+    project_id = add_project(studio)
+    save = JobFiles.save
+
+    def save_until_full(files: JobFiles, job: Job) -> None:
+        if job.completed or job.message == "Stopping the machine":
+            raise OSError(errno.ENOSPC, "No space left on device")
+        save(files, job)
+
+    monkeypatch.setattr(JobFiles, "save", save_until_full)
+    monkeypatch.setattr(threading, "excepthook", lambda _: None)
+    job = render(studio, project_id, KEYFRAMES)
+    assert studio.wait(job, timeout=30)
+    assert fake(studio).stop_calls == 1
+    assert studio.account().active_sessions == ()
+
+
+def test_a_decision_only_counts_for_the_keyframe_that_was_seen(make_studio: MakeStudio) -> None:
+    studio = make_studio()
+    project_id = add_project(studio, scenes=1)
+    finish(studio, render(studio, project_id, KEYFRAMES))
+    on_screen = seen(studio, project_id)
+    studio.review_keyframes(project_id, on_screen, Review.REJECTED)
+    finish(studio, render(studio, project_id, KEYFRAMES))
+    with pytest.raises(ConflictError, match="No decision was recorded"):
+        studio.review_keyframes(project_id, on_screen, Review.APPROVED)
+    [scene] = studio.store.load(project_id).project.scenes
+    assert scene.image.review is Review.PENDING
+
+
+def test_a_keyframe_rejected_during_the_batch_is_not_rendered(make_studio: MakeStudio) -> None:
+    studio = make_studio(task_seconds=0.4)
+    project_id = ready_for_videos(studio)
+    fake(studio).submitted.clear()
+    job = render(studio, project_id, VIDEOS)
+    while not fake(studio).submitted:
+        time.sleep(0.01)
+    studio.review_keyframes(project_id, seen(studio, project_id, "s3"), Review.REJECTED)
+    done = finish(studio, job)
+    assert [task.scene_id for task in fake(studio).submitted] == ["s1", "s2"]
+    assert done.state is JobState.DONE
+    assert "Skipped 1" in done.message
+
+
+@pytest.mark.parametrize("limit", [math.inf, math.nan, -1.0, 0.0])
+def test_a_limit_must_be_a_limit(make_studio: MakeStudio, limit: float) -> None:
+    studio = make_studio()
+    project_id = add_project(studio)
+    quote = studio.quote(project_id, KEYFRAMES)
+    for approval in (
+        Approval(quote.id, quote.gpu, max_units=limit),
+        Approval(quote.id, quote.gpu, max_units=50, max_minutes=limit),
+    ):
+        with pytest.raises(ApprovalError, match="positive numbers"):
+            studio.start_render(project_id, KEYFRAMES, approval)
+
+
+def test_a_typo_in_the_project_file_does_not_end_the_batch(make_studio: MakeStudio) -> None:
+    studio = make_studio(task_seconds=0.3)
+    project_id = add_project(studio)
+    path = studio.store.folder(project_id) / "project.json"
+    job = render(studio, project_id, KEYFRAMES)
+    while not fake(studio).submitted:
+        time.sleep(0.01)
+    good = path.read_text()
+    path.write_text(good.replace('"revision"', "revision", 1))
+    while "Waiting for you" not in studio.job(project_id, job.id).message:
+        time.sleep(0.01)
+    path.write_text(good)
+    assert finish(studio, job).state is JobState.DONE
+    states = {scene.image.state for scene in studio.store.load(project_id).project.scenes}
+    assert states == {AssetState.DONE}
+
+
+def test_a_paid_file_that_was_never_recorded_is_found_again(make_studio: MakeStudio) -> None:
+    studio = make_studio()
+    project_id = add_project(studio)
+    finish(studio, render(studio, project_id, KEYFRAMES))
+    # The state a crash leaves between saving the file and updating the project.
+    studio.store.update(project_id, lambda p: setattr(p.scenes[1], "image", ImageAsset()))
+    with pytest.raises(NotReadyError, match="already rendered"):
+        studio.quote(project_id, KEYFRAMES)
+    image = studio.store.load(project_id).project.scenes[1].image
+    assert image.state is AssetState.DONE
+    assert image.review is Review.PENDING
+
+
+def test_a_stop_that_cannot_be_confirmed_stays_visible(
+    make_studio: MakeStudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studio = make_studio()
+    project_id = add_project(studio)
+    job = finish(studio, render(studio, project_id, KEYFRAMES))
+    assert job.session is not None
+    session = job.session.model_copy(update={"stopped": False})
+    JobFiles(studio.store.folder(project_id)).save(
+        job.model_copy(update={"state": JobState.RUNNING, "session": session})
+    )
+
+    def fail() -> None:
+        raise StopNotConfirmedError("Could not confirm.")
+
+    successor = make_studio()
+    monkeypatch.setattr(successor.provider, "stop", fail)
+    [recovered] = successor.jobs(project_id)
+    assert recovered.state is JobState.INTERRUPTED
+    assert recovered.error == "Could not confirm."
+    assert recovered.session is not None
+    assert not recovered.session.stopped
+
+
+def test_replacing_the_music_outdates_the_export(make_studio: MakeStudio, tmp_path: Path) -> None:
+    studio = make_studio()
+    project_id = ready_for_videos(studio, scenes=1)
+    finish(studio, render(studio, project_id, VIDEOS))
+    track = tmp_path / "track.wav"
+    for frequency in (300, 600):
+        ffmpeg(["-f", "lavfi", "-i", f"sine=f={frequency}:d=1", str(track)])
+        studio.set_music(project_id, track)
+        assert studio.store.load(project_id).project.export.state is AssetState.PENDING
+        finish(studio, studio.start_assembly(project_id))
+        assert studio.store.load(project_id).project.export.state is AssetState.DONE

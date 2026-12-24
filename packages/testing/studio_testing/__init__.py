@@ -64,9 +64,18 @@ def render(studio: Studio, project_id: str, kind: RenderKind) -> Job:
     return studio.start_render(project_id, kind, approval)
 
 
-def approve_all(studio: Studio, project_id: str) -> None:
+def seen(studio: Studio, project_id: str, *scene_ids: str) -> dict[str, str]:
+    """The keyframes someone is looking at right now, of these scenes or of all."""
     scenes = studio.store.load(project_id).project.scenes
-    studio.review_keyframes(project_id, [scene.id for scene in scenes], Review.APPROVED)
+    return {
+        scene.id: scene.image.fingerprint or ""
+        for scene in scenes
+        if not scene_ids or scene.id in scene_ids
+    }
+
+
+def approve_all(studio: Studio, project_id: str) -> None:
+    studio.review_keyframes(project_id, seen(studio, project_id), Review.APPROVED)
 
 
 def ready_for_videos(studio: Studio, scenes: int = 3) -> str:

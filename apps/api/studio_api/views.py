@@ -19,7 +19,7 @@ from studio_core.schema import (
 from studio_core.store import LoadedProject
 from studio_core.timing import MAX_STRETCH, is_too_long, longest_scene_seconds, scene_seconds
 from studio_pipeline.jobs import Job
-from studio_pipeline.quotes import Quote, RenderKind
+from studio_pipeline.quotes import DEFAULT_MAX_MINUTES, Quote, RenderKind
 from studio_voice.catalog import VOICES
 from studio_voice.library import CONSENT_STATEMENT, ClonedVoice
 
@@ -87,7 +87,8 @@ class ProjectEdit(BaseModel):
 
 
 class ReviewRequest(BaseModel):
-    scene_ids: Annotated[list[str], Field(min_length=1)]
+    keyframes: Annotated[dict[str, str], Field(min_length=1)]
+    """Scene id to the fingerprint of the picture on screen, so nobody approves an unseen one."""
     decision: Literal["approved", "rejected"]
 
 
@@ -121,7 +122,7 @@ class RenderRequest(BaseModel):
     quote_id: str
     gpu: Gpu
     max_units: Annotated[float, Field(gt=0)]
-    max_minutes: Annotated[float, Field(gt=0, le=720)] = 120
+    max_minutes: Annotated[float, Field(gt=0, le=720)] = DEFAULT_MAX_MINUTES
     allow_fallback: bool = True
 
 

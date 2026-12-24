@@ -62,8 +62,9 @@ def demo() -> None:
         follow(studio, studio.start_voice(project_id))
         _render(studio, project_id, RenderKind.KEYFRAMES, yes=True)
         console.print("[dim]The demo approves its keyframes. In a real project, you do.[/]")
-        scene_ids = [scene.id for scene in studio.store.load(project_id).project.scenes]
-        studio.review_keyframes(project_id, scene_ids, Review.APPROVED)
+        scenes = studio.store.load(project_id).project.scenes
+        shown = {scene.id: scene.image.fingerprint or "" for scene in scenes}
+        studio.review_keyframes(project_id, shown, Review.APPROVED)
         _render(studio, project_id, RenderKind.VIDEOS, yes=True)
         _export(studio, project_id)
 
@@ -194,10 +195,12 @@ def review(
             for scene in loaded.project.scenes
             if scene.image.state is AssetState.DONE and scene.image.review is Review.PENDING
         ]
+        current = {s.id: s.image.fingerprint or "" for s in loaded.project.scenes}
         if approve_ids or reject_ids:
             approved = [s.id for s in waiting] if approve_ids == ["all"] else approve_ids or []
-            studio.review_keyframes(project_id, approved, Review.APPROVED)
-            studio.review_keyframes(project_id, reject_ids or [], Review.REJECTED)
+            for ids, decision in ((approved, Review.APPROVED), (reject_ids or [], Review.REJECTED)):
+                shown = {scene_id: current.get(scene_id, "") for scene_id in ids}
+                studio.review_keyframes(project_id, shown, decision)
             console.print(f"Approved {len(approved)}, rejected {len(reject_ids or [])}.")
             return
         if not waiting:
@@ -207,7 +210,7 @@ def review(
             console.print(f"{loaded.root / (scene.image.path or '')}")
             good = typer.confirm("Approve?", default=None)
             decision = Review.APPROVED if good else Review.REJECTED
-            studio.review_keyframes(project_id, [scene.id], decision)
+            studio.review_keyframes(project_id, {scene.id: current[scene.id]}, decision)
 
 
 @app.command()

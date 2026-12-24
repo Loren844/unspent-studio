@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from starlette.websockets import WebSocketDisconnect
 from studio_api.app import create_app
 from studio_core.compute.fake import FakeProvider
@@ -77,7 +78,11 @@ def render(client: TestClient, kind: str) -> dict[str, Any]:
 def test_a_video_is_made_over_http(client: TestClient, project: dict[str, Any]) -> None:
     run(client, "voice")
     render(client, "keyframes")
-    review = {"scene_ids": ["s1", "s2"], "decision": "approved"}
+    scenes = client.get("/api/projects/tide-pools").json()["project"]["scenes"]
+    seen = {scene["id"]: scene["image"]["fingerprint"] for scene in scenes}
+    unseen = {"keyframes": {"s1": "an older picture"}, "decision": "approved"}
+    assert client.post("/api/projects/tide-pools/review", json=unseen).status_code == 409
+    review = {"keyframes": seen, "decision": "approved"}
     assert client.post("/api/projects/tide-pools/review", json=review).status_code == 200
     job = render(client, "videos")
     assert job["session"]["simulated"]
@@ -155,16 +160,16 @@ def test_a_voice_is_only_cloned_with_consent(client: TestClient, tmp_path: Path)
     ffmpeg(["-f", "lavfi", "-i", "sine=d=4", str(sample)])
     form = {"name": "Me", "language": "en", "transcript": "Hello there.", "consent": "false"}
 
-    def upload() -> int:
+    def upload() -> Response:
         with sample.open("rb") as file:
-            response = client.post("/api/voices/clones", data=form, files={"file": file})
-        return response.status_code
+            return client.post("/api/voices/clones", data=form, files={"file": file})
 
-    assert upload() == 403
+    assert upload().status_code == 403
     assert client.get("/api/voices/clones").json() == []
     form["consent"] = "true"
-    assert upload() == 201
-    assert client.delete("/api/voices/clones/me").status_code == 204
+    voice_id = upload().json()["id"]
+    assert voice_id.startswith("me-")
+    assert client.delete(f"/api/voices/clones/{voice_id}").status_code == 204
 
 
 @pytest.mark.media
@@ -182,15 +187,19 @@ def test_the_web_ui_is_served_from_the_same_origin(client: TestClient) -> None:
 
 
 @pytest.mark.media
-def test_a_new_music_track_replaces_the_cached_one(
+def test_another_music_track_gets_another_address(
     client: TestClient, project: dict[str, Any], tmp_path: Path
 ) -> None:
     track = tmp_path / "track.wav"
     ffmpeg(["-f", "lavfi", "-i", "sine=d=1", str(track)])
     with track.open("rb") as file:
         saved = client.put("/api/projects/tide-pools/music", files={"file": file}).json()
-    path = saved["project"]["music"]["path"]
-    response = client.get(f"/api/projects/tide-pools/files/{path}")
-    assert response.headers["cache-control"] == "no-cache"
+    first = saved["project"]["music"]["path"]
+    ffmpeg(["-f", "lavfi", "-i", "sine=f=900:d=1", str(track)])
+    with track.open("rb") as file:
+        saved = client.put("/api/projects/tide-pools/music", files={"file": file}).json()
+    second = saved["project"]["music"]["path"]
+    assert client.get(f"/api/projects/tide-pools/files/{first}").status_code == 404
+    assert client.get(f"/api/projects/tide-pools/files/{second}").status_code == 200
     removed = client.delete("/api/projects/tide-pools/music").json()
     assert removed["project"]["music"] is None

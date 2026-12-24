@@ -25,7 +25,7 @@ from studio_core.schema import (
     SceneDraft,
 )
 from studio_pipeline.jobs import Job
-from studio_pipeline.quotes import Approval, Quote, RenderKind
+from studio_pipeline.quotes import DEFAULT_MAX_MINUTES, Approval, Quote, RenderKind
 from studio_pipeline.studio import Studio
 
 from studio_mcp.confirm import Decision, ask_user, require_yes
@@ -65,6 +65,9 @@ _SPENDS = ToolAnnotations(destructive_hint=True, open_world_hint=True)
 QuoteId = Annotated[str, Field(description="From estimate_cost. Void as soon as the work changes.")]
 MaxUnits = Annotated[
     float, Field(gt=0, description="The machine stops at this many units, whatever happens.")
+]
+Keyframes = Annotated[
+    dict[str, str], Field(description="Scene id to the keyframe value given by view_keyframes.")
 ]
 UserConfirmed = Annotated[
     bool,
@@ -167,7 +170,8 @@ def _add_review_tools(server: MCPServer, studio: Studio) -> None:
             waiting = scene.image.review is Review.PENDING
             if scene.image.state is AssetState.DONE and scene.image.path and waiting:
                 path = loaded.root / scene.image.path
-                content += [f"{scene.id}: {scene.image_prompt}\n{path}", _preview(path)]
+                caption = f"{scene.id}: {scene.image_prompt}\n{path}"
+                content += [f"{caption}\nkeyframe: {scene.image.fingerprint}", _preview(path)]
         if not content:
             raise NotReadyError("No keyframe is waiting for a decision.")
         return content
@@ -176,8 +180,8 @@ def _add_review_tools(server: MCPServer, studio: Studio) -> None:
     def confirm_review(
         context: Context,
         project_id: str,
-        approve: list[str],
-        reject: list[str],
+        approve: Keyframes,
+        reject: Keyframes,
         user_confirmed: bool,
     ) -> Decision | Elicit[Decision]:
         question = (
@@ -190,12 +194,12 @@ def _add_review_tools(server: MCPServer, studio: Studio) -> None:
     @_explained
     def approve_keyframes(
         project_id: str,
-        approve: list[str],
-        reject: list[str],
+        approve: Keyframes,
+        reject: Keyframes,
         decision: Annotated[Decision, Resolve(confirm_review)],
         user_confirmed: UserConfirmed = False,
     ) -> ProjectView:
-        """Record the user's decision on keyframes, by scene id.
+        """Record the user's decision on the keyframes they saw.
 
         Only approved keyframes become clips. A rejected one is rendered again with a new seed.
         This is the user's decision, never yours.
@@ -228,7 +232,8 @@ def _add_render_tools(server: MCPServer, studio: Studio) -> None:
             question = (
                 f"Render {len(quote.scene_ids)} {kind.value} of '{project_id}' on a Colab "
                 f"{quote.gpu}: about {estimate.minutes:g} minutes and {estimate.units:g} units "
-                f"({spent}), stopping at {max_units:g} units at most. Start?"
+                f"({spent}), stopping at {max_units:g} units or {DEFAULT_MAX_MINUTES:g} minutes "
+                "at most. Start?"
             )
             return ask_user(context, question, user_confirmed=user_confirmed)
 

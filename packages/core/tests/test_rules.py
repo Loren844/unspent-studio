@@ -111,7 +111,7 @@ def test_rejecting_a_keyframe_changes_the_seed_and_blocks_the_clip(
 ) -> None:
     project = finished.project
     seed = project.scenes[0].seed
-    review_keyframe(project, "s1", Review.REJECTED)
+    review_keyframe(project, "s1", project.scenes[0].image.fingerprint or "", Review.REJECTED)
     assert project.scenes[0].seed != seed
     assert states(project)[0] == (DONE, PENDING, PENDING)
     assert project.scenes[0].image.review is Review.REJECTED
@@ -120,7 +120,7 @@ def test_rejecting_a_keyframe_changes_the_seed_and_blocks_the_clip(
 def test_a_keyframe_cannot_be_approved_before_it_exists() -> None:
     project = Project(id="p", title="P", scenes=[Scene(id="s1", order=1)])
     with pytest.raises(NotReadyError, match="no finished keyframe"):
-        review_keyframe(project, "s1", Review.APPROVED)
+        review_keyframe(project, "s1", "", Review.APPROVED)
 
 
 def test_only_approved_keyframes_reach_the_video_step(finished: LoadedProject) -> None:

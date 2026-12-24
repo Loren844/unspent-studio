@@ -111,9 +111,9 @@ def test_an_assistant_makes_a_video(studio: Studio, mode: str) -> None:
                 if kind == "keyframes":
                     content = await assistant.call("view_keyframes", **project)
                     assert [block.type for block in content] == ["text", "image"] * 2
-                    await assistant.call(
-                        "approve_keyframes", approve=["s1", "s2"], reject=[], **project
-                    )
+                    shown = [block.text.split("keyframe: ")[1] for block in content[::2]]
+                    seen = dict(zip(["s1", "s2"], shown, strict=True))
+                    await assistant.call("approve_keyframes", approve=seen, reject={}, **project)
             await assistant.finish(await assistant.call("assemble_short", **project))
             finished = await assistant.call("get_project", **project)
             assert finished["next_step"].startswith("Finished")
@@ -162,7 +162,7 @@ def test_a_client_that_cannot_ask_must_relay_an_agreement(studio: Studio) -> Non
             job = await assistant.call("render_keyframes", user_confirmed=True, **request)
             await assistant.finish(job)
             answer = await assistant.refused(
-                "approve_keyframes", project_id="tide-pools", approve=["s1"], reject=[]
+                "approve_keyframes", project_id="tide-pools", approve={"s1": "x"}, reject={}
             )
             assert "agree first" in answer
 

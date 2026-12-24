@@ -6,7 +6,7 @@ the scene in progress. The session is always stopped, whatever happens in betwee
 
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from studio_core.compute.base import (
     ComputeError,
@@ -20,14 +20,14 @@ from studio_core.compute.base import (
     TaskState,
     TaskStatus,
 )
-from studio_core.errors import StudioError
-from studio_core.fingerprints import image_fingerprint, video_fingerprint
+from studio_core.errors import InvalidProjectError, StudioError
 from studio_core.media import probe
-from studio_core.schema import Asset, AssetState, ImageAsset, Project, Review, Scene, TimedAsset
-from studio_core.store import ProjectStore
+from studio_core.schema import Asset, AssetState, Project, Review
+from studio_core.store import LoadedProject, ProjectStore
 
 from studio_pipeline.assets import install_file, partial_path
 from studio_pipeline.jobs import JobContext, SessionReport
+from studio_pipeline.results import Result, attach, expected_fingerprint
 from studio_pipeline.tasks import is_current
 
 ATTEMPTS_PER_SCENE = 2
@@ -48,17 +48,20 @@ class RenderBatch:
         context: JobContext,
         *,
         poll_seconds: float,
+        repair_seconds: float = 300,
     ) -> None:
         self._store = store
         self._provider = provider
         self._context = context
         self._project_id = context.job.project_id
         self._poll_seconds = poll_seconds
+        self._repair_seconds = repair_seconds
 
     def run(
         self, tasks: Sequence[Task], gpu: Gpu, limits: SessionLimits, *, allow_fallback: bool
     ) -> str:
         failed: list[str] = []
+        completed = skipped = 0
         self._mark_queued(tasks)
         try:
             self._start(tasks, gpu, limits, allow_fallback=allow_fallback)
@@ -66,10 +69,13 @@ class RenderBatch:
                 self._context.check_cancelled()
                 self._check_limits(limits)
                 try:
-                    self._render(task, index, len(tasks), limits)
+                    rendered = self._render(task, index, len(tasks), limits)
                 except TaskFailedError as error:
                     failed.append(f"{self._name(task)}: {error}")
-                self._context.report(completed=index + 1 - len(failed))
+                    continue
+                completed += rendered
+                skipped += not rendered
+                self._context.report(completed=completed)
         finally:
             self._stop()
         if failed:
@@ -77,7 +83,10 @@ class RenderBatch:
                 f"{len(failed)} of {len(tasks)} scenes failed. {' '.join(failed)}",
                 hint="Run the step again to retry only those.",
             )
-        return f"Rendered {len(tasks)} scene{'s' if len(tasks) != 1 else ''}."
+        summary = f"Rendered {completed} scene{'s' if completed != 1 else ''}."
+        if skipped:
+            summary += f" Skipped {skipped} that changed after the start."
+        return summary
 
     def _start(
         self, tasks: Sequence[Task], gpu: Gpu, limits: SessionLimits, *, allow_fallback: bool
@@ -104,19 +113,34 @@ class RenderBatch:
         self._context.report(message)
         self._context.check_cancelled()
 
-    def _render(self, task: Task, index: int, total: int, limits: SessionLimits) -> None:
+    def _render(self, task: Task, index: int, total: int, limits: SessionLimits) -> bool:
+        """False when the scene was edited or its keyframe rejected since the batch began."""
         for attempt in range(1, ATTEMPTS_PER_SCENE + 1):
+            fingerprint = self._wanted_fingerprint(task)
+            if fingerprint is None:
+                return False
             self._set_running(task)
             suffix = f", attempt {attempt}" if attempt > 1 else ""
             self._context.report(f"Rendering {self._name(task)}{suffix}", progress=index / total)
             handle = self._provider.submit(task)
             status = self._wait(handle, index, total, limits)
             if status.state is TaskState.DONE:
-                self._save(task, handle, status)
-                return
+                self._save(task, handle, status, fingerprint)
+                return True
             logger.warning("%s failed: %s", self._name(task), status.error)
         self._set_failed(task, status.error or "Unknown error.")
         raise TaskFailedError(status.error or "Unknown error.")
+
+    def _wanted_fingerprint(self, task: Task) -> str | None:
+        """Checked right before paying for a scene. None when it must not be rendered."""
+        loaded = self._load()
+        scene = loaded.project.scene(task.scene_id)
+        if scene is None or not is_current(loaded.project, loaded.root, task):
+            return None
+        is_image = isinstance(task, ImageTask)
+        if not is_image and scene.image.review is not Review.APPROVED:
+            return None
+        return expected_fingerprint(loaded.project, task.scene_id, is_image=is_image)
 
     def _wait(self, handle: str, index: int, total: int, limits: SessionLimits) -> TaskStatus:
         while True:
@@ -162,7 +186,11 @@ class RenderBatch:
         )
 
     def _stop(self) -> None:
-        self._context.report("Stopping the machine")
+        try:
+            self._context.report("Stopping the machine")
+        except OSError:
+            # A full disk must never keep a paid machine running.
+            logger.exception("Could not write the job file")
         final = self._provider.stop()
         session = self._context.job.session
         if session is not None:
@@ -171,40 +199,45 @@ class RenderBatch:
                 session=session.model_copy(update={"units_used": units, "stopped": True})
             )
 
-    def _save(self, task: Task, handle: str, status: TaskStatus) -> None:
+    def _save(self, task: Task, handle: str, status: TaskStatus, fingerprint: str) -> None:
         folder = self._store.folder(self._project_id)
         is_image = isinstance(task, ImageTask)
         partial = partial_path(folder, task.scene_id, "png" if is_image else "mp4")
         self._provider.download(handle, partial)
-        info = probe(partial)
         rate = self._provider.status().units_per_hour
-        units = round(status.compute_seconds / _SECONDS_PER_HOUR * rate, 4)
+        result = Result(
+            scene_id=task.scene_id,
+            is_image=is_image,
+            fingerprint=fingerprint,
+            media_seconds=probe(partial).seconds,
+            compute_seconds=status.compute_seconds,
+            units=round(status.compute_seconds / _SECONDS_PER_HOUR * rate, 4),
+        )
+        # In place under its final name first: from here on, the file cannot be lost.
+        install_file(partial, folder, result.path, replaces=None)
+        updated = self._update(lambda project: attach(project, folder, result))
+        asset = _asset(updated.project, task)
+        if asset is None or asset.path != result.path:
+            (folder / result.path).unlink(missing_ok=True)
 
-        def change(project: Project) -> None:
-            scene = project.scene(task.scene_id)
-            asset = _asset(project, task)
-            if scene is None or asset is None:
-                return
-            fingerprint = _fingerprint(project, scene, is_image=is_image)
-            if fingerprint is None or not is_current(project, folder, task):
-                asset.state = AssetState.PENDING
-                return
-            name = f"image-{fingerprint}.png" if is_image else f"video-{fingerprint}.mp4"
-            asset.path = install_file(
-                partial, folder, f"assets/{scene.id}/{name}", replaces=asset.path
-            )
-            asset.fingerprint = fingerprint
-            asset.state = AssetState.DONE
-            asset.error = None
-            asset.compute_seconds = round(status.compute_seconds, 1)
-            asset.units = units
-            if isinstance(asset, ImageAsset):
-                asset.review = Review.PENDING
-            if isinstance(asset, TimedAsset):
-                asset.media_seconds = round(info.seconds, 3)
+    def _update(self, change: Callable[[Project], None]) -> LoadedProject:
+        return self._when_readable(lambda: self._store.update(self._project_id, change))
 
-        self._store.update(self._project_id, change)
-        partial.unlink(missing_ok=True)
+    def _load(self) -> LoadedProject:
+        return self._when_readable(lambda: self._store.load(self._project_id))
+
+    def _when_readable[T](self, action: Callable[[], T]) -> T:
+        """A typo in a hand edit must not end a paid batch: leave time to fix it."""
+        deadline = time.monotonic() + self._repair_seconds
+        while True:
+            try:
+                return action()
+            except InvalidProjectError as error:
+                if time.monotonic() >= deadline:
+                    raise
+                self._context.report(f"Waiting for you to fix the project file. {error}")
+                self._context.check_cancelled()
+                time.sleep(self._poll_seconds)
 
     def _mark_queued(self, tasks: Sequence[Task]) -> None:
         def change(project: Project) -> None:
@@ -214,7 +247,7 @@ class RenderBatch:
                     asset.state = AssetState.QUEUED
                     asset.error = None
 
-        self._store.update(self._project_id, change)
+        self._update(change)
 
     def _set_running(self, task: Task) -> None:
         def change(project: Project) -> None:
@@ -223,7 +256,7 @@ class RenderBatch:
                 asset.state = AssetState.RUNNING
                 asset.attempts += 1
 
-        self._store.update(self._project_id, change)
+        self._update(change)
 
     def _set_failed(self, task: Task, error: str) -> None:
         def change(project: Project) -> None:
@@ -232,10 +265,10 @@ class RenderBatch:
                 asset.state = AssetState.FAILED
                 asset.error = error
 
-        self._store.update(self._project_id, change)
+        self._update(change)
 
     def _name(self, task: Task) -> str:
-        scene = self._store.load(self._project_id).project.scene(task.scene_id)
+        scene = self._load().project.scene(task.scene_id)
         return f"scene {scene.order}" if scene else "a deleted scene"
 
 
@@ -244,9 +277,3 @@ def _asset(project: Project, task: Task) -> Asset | None:
     if scene is None:
         return None
     return scene.image if isinstance(task, ImageTask) else scene.video
-
-
-def _fingerprint(project: Project, scene: Scene, *, is_image: bool) -> str | None:
-    if is_image:
-        return image_fingerprint(project, scene)
-    return video_fingerprint(project, scene)

@@ -1,11 +1,11 @@
 """The FastAPI application."""
 
-import asyncio
 import tempfile
 from contextlib import suppress
 from pathlib import Path
 from typing import Annotated
 
+import anyio
 from fastapi import APIRouter, FastAPI, Form, Request, Response, UploadFile, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -126,7 +126,7 @@ def _projects(studio: Studio) -> APIRouter:
     @router.post("/{project_id}/review")
     def review(project_id: str, body: ReviewRequest) -> ProjectView:
         decision = Review(body.decision)
-        return ProjectView.of(studio.review_keyframes(project_id, body.scene_ids, decision))
+        return ProjectView.of(studio.review_keyframes(project_id, body.keyframes, decision))
 
     @router.put("/{project_id}/music")
     def set_music(
@@ -149,10 +149,8 @@ def _projects(studio: Studio) -> APIRouter:
         is_media = any(file.is_relative_to(folder / name) for name in _MEDIA_FOLDERS)
         if not is_media or not file.is_file():
             raise NotFoundError(f"There is no file '{path}' in this project.")
-        # Rendered files are named after a hash of their inputs. The music track is not.
-        hashed = not file.is_relative_to(folder / "music")
-        caching = "private, max-age=31536000, immutable" if hashed else "no-cache"
-        return FileResponse(file, headers={"Cache-Control": caching})
+        # Names contain a hash, so the content behind a URL never changes.
+        return FileResponse(file, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
     return router
 
@@ -260,13 +258,11 @@ def _system(studio: Studio) -> APIRouter:
     @router.websocket("/events")
     async def events(socket: WebSocket) -> None:
         await socket.accept()
-        # Without this, a closed tab would go unnoticed until the next change.
-        closed = asyncio.create_task(_until_closed(socket))
-        sending = asyncio.create_task(_send_events(studio, socket))
-        _, unfinished = await asyncio.wait({closed, sending}, return_when=asyncio.FIRST_COMPLETED)
-        for task in unfinished:
-            task.cancel()
-        await asyncio.gather(closed, sending, return_exceptions=True)
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(_send_events, studio, socket)
+            # Without this, a closed tab would go unnoticed until the next change.
+            await _until_closed(socket)
+            tasks.cancel_scope.cancel()
 
     return router
 
