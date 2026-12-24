@@ -52,8 +52,7 @@ export function MusicTrack() {
           <audio
             controls
             preload="none"
-            // The file keeps its name when the track is replaced. The revision makes it reload.
-            src={`${fileUrl(id, music.path)}?${view.etag}`}
+            src={fileUrl(id, music.path)}
             aria-label="Music track"
             className="h-9 w-full"
           />
