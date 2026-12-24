@@ -1,0 +1,45 @@
+# Drive it from an assistant
+
+`unspent mcp` serves the studio over MCP on standard input and output. The assistant writes the script with the plan you already have, so no model API key is needed.
+
+**Claude Code**, from the repository folder:
+
+```bash
+claude mcp add unspent-studio -- uv run unspent mcp
+```
+
+**Antigravity**, or any client with a JSON configuration:
+
+```json
+{
+  "mcpServers": {
+    "unspent-studio": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/unspent-studio", "unspent", "mcp"]
+    }
+  }
+}
+```
+
+To try it without spending anything, set `UNSPENT_PROVIDER=simulated` in the server's environment.
+
+Then ask for something like: *Make a 35 second video about why tide pools are worth a second look.*
+
+## Tools
+
+| Tool | What it does | Spends units |
+|---|---|---|
+| `create_project`, `list_projects`, `get_project` | Create and read projects. `get_project` names the next step | |
+| `set_storyboard`, `update_settings` | Write scenes; choose the look, voice, language and captions | |
+| `generate_voice` | Record the narration on your machine | |
+| `estimate_cost` | GPU, minutes and units for the missing keyframes or clips | |
+| `render_keyframes`, `render_videos` | Render on Colab | yes |
+| `view_keyframes`, `approve_keyframes` | Show pictures, record your decision | |
+| `get_status`, `cancel` | Follow or stop a job | |
+| `assemble_short` | Build the final MP4 on your machine | |
+
+## Who decides
+
+A paid tool needs the id of a current estimate and a unit limit. If your client supports MCP elicitation, the studio asks **you** directly before spending and before approving keyframes, whatever the assistant claims. Other clients cannot show that question: the assistant must state that you agreed. Keep manual tool approval on for the paid tools in that case.
+
+Jobs run inside the server. Closing the client stops them and releases the VM; run the step again to resume.
