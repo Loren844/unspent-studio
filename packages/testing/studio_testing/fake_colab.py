@@ -76,6 +76,8 @@ def new(arguments: list[str]) -> None:
     state, gpu = load(), option(arguments, "--gpu")
     if gpu in state["refused_gpus"]:
         fail("[colab] Allocation refused (precondition failed). This can mean too many sessions.")
+    if gpu in state["broken_gpus"]:
+        fail("[colab] Backend returned HTTP 503.")
     slow = gpu in state["slow_gpus"]
     name = "?" if slow else option(arguments, "-s")
     endpoint = f"m-s-{len(state['log'])}"
@@ -87,6 +89,8 @@ def new(arguments: list[str]) -> None:
     save(state)
     (VM / "content").mkdir(parents=True, exist_ok=True)
     if slow:
+        if state["retry_is_refused"]:
+            fail("[colab] Allocation refused (precondition failed).")
         fail(f"[colab] Allocation request for {gpu} timed out.")
     print("[colab] Session READY.")
 

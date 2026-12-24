@@ -1,10 +1,13 @@
+import errno
+import json
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import pytest
 from studio_colab import provider as provider_module
-from studio_colab.provider import ColabProvider
+from studio_colab.provider import ColabProvider, SessionRecord
 from studio_core.compute.base import (
     ComputeError,
     ConnectionLostError,
@@ -64,6 +67,27 @@ def test_a_whole_session_from_start_to_confirmed_stop(
     assert colab.state["sessions"] == []
     assert colab.state["log"][0] == "new L4"
     assert "self-release" not in colab.state["log"]
+
+
+@needs_sshd
+def test_a_local_process_that_ignores_signals_does_not_delay_the_stop(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(provider_module, "_CELL_EXIT_SECONDS", 0.5)
+    start(provider)
+    script = "import signal, time; signal.signal(15, signal.SIG_IGN); print(1, flush=True)"
+    stubborn = subprocess.Popen(
+        [sys.executable, "-c", f"{script}; time.sleep(120)"], stdout=subprocess.PIPE
+    )
+    assert stubborn.stdout is not None
+    stubborn.stdout.readline()
+    monkeypatch.setattr(provider, "_cell", stubborn)
+
+    before = time.monotonic()
+    assert provider.stop().state is SessionState.STOPPED
+    assert time.monotonic() - before < 30
+    assert stubborn.poll() is not None
+    assert colab.state["sessions"] == []
 
 
 @needs_sshd
@@ -199,13 +223,71 @@ def test_a_vm_that_appears_late_is_still_released(
 def test_an_allocation_nobody_can_confirm_is_reported_and_blocks_the_next_one(
     colab: FakeColab, provider: ColabProvider
 ) -> None:
-    colab.configure(slow_gpus=["A100"], late_seconds=6)
+    colab.configure(slow_gpus=["A100"], late_seconds=3600)
     with pytest.raises(StopNotConfirmedError):
         start(provider, Gpu.A100)
     with pytest.raises(StopNotConfirmedError):
         start(provider)
     assert colab.state["log"] == ["new A100"]
-    time.sleep(1.5)
+    colab.configure(sessions=[{**vm, "visible_at": 0} for vm in colab.state["sessions"]])
+    provider.stop()
+    assert colab.state["sessions"] == []
+
+
+def test_a_refusal_after_a_hidden_success_still_releases_the_vm(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    colab.configure(slow_gpus=["A100"], retry_is_refused=True)
+    with pytest.raises(GpuUnavailableError):
+        start(provider, Gpu.A100)
+    assert colab.state["log"] == ["new A100", "stop m-s-0"]
+
+
+def test_an_unclear_answer_is_waited_for_only_once(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    colab.configure(broken_gpus=["A100"])
+    with pytest.raises(StopNotConfirmedError, match="nor say whether it created"):
+        start(provider, Gpu.A100)
+    lists = (colab.home / "commands.log").read_text().count("sessions")
+    with pytest.raises(StopNotConfirmedError):
+        provider.stop()
+    assert (colab.home / "commands.log").read_text().count("sessions") == lists + 1
+    # Ten minutes later, nothing has appeared: there is nothing left to stop.
+    monkeypatch.setattr(provider_module, "_ALLOCATION_SETTLES_SECONDS", 0)
+    provider.stop()
+
+
+def test_an_old_record_never_stops_a_notebook_opened_since(
+    colab: FakeColab, provider: ColabProvider, tmp_path: Path
+) -> None:
+    colab.configure(broken_gpus=["A100"])
+    with pytest.raises(StopNotConfirmedError):
+        start(provider, Gpu.A100)
+    path = tmp_path / "state" / "colab-session.json"
+    record = json.loads(path.read_text())
+    path.write_text(json.dumps({**record, "started_at": time.time() - 86_400}))
+    notebook = {"name": "?", "endpoint": "m-s-browser", "gpu": "A100"}
+    colab.configure(sessions=[notebook])
+
+    with pytest.raises(StopNotConfirmedError, match="cannot identify: m-s-browser"):
+        provider.stop()
+    provider.stop()
+    assert colab.state["sessions"] == [notebook]
+
+
+def test_a_full_disk_does_not_prevent_the_stop(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider._save_record(
+        SessionRecord(name="studio-x", gpu=Gpu.L4, started_at=time.time(), units_per_hour=2)
+    )
+    colab.configure(sessions=[{"name": "studio-x", "endpoint": "m-s-0", "gpu": "L4"}])
+
+    def fail(*_: object) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(provider_module, "write_atomic", fail)
     provider.stop()
     assert colab.state["sessions"] == []
 

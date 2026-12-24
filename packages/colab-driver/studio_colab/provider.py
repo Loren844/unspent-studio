@@ -55,6 +55,7 @@ _STOP_ATTEMPTS = 5
 _LATE_VM_CHECKS = 12
 _LATE_VM_CHECK_SECONDS = 5
 _ALLOCATION_SETTLES_SECONDS = 600
+_CELL_EXIT_SECONDS = 5.0
 """After this long, a VM that Colab still does not list was never created."""
 _RATE_CHECK_SECONDS = 120
 _REMOTE_FOLDER = "/content/studio"
@@ -108,6 +109,8 @@ class ColabProvider:
         self._connection_lock = threading.Lock()
         self._keeper: threading.Thread | None = None
         self._affordable = 0.0
+        self._gave_up_on = ""
+        """The VM whose stop just failed: asking again at once does not need the long wait."""
         self._rate_is_exact = False
 
     # Account and cost
@@ -242,9 +245,10 @@ class ColabProvider:
         except UncertainAllocationError:
             raise
         except GpuUnavailableError:
-            # A plain refusal: there is no VM to look for.
-            self._record = None
-            self._forget_record()
+            # The tool retries by itself, so a refusal can follow a request that did create a VM.
+            if not _sessions_of(record, self._cli.sessions()):
+                self._record = None
+                self._forget_record()
             raise
         created = next(iter(_sessions_of(record, self._cli.sessions())), None)
         if created is None:
@@ -424,7 +428,12 @@ class ColabProvider:
             self._keeper = None
         if self._cell is not None:
             self._cell.terminate()
-            self._cell.wait()
+            try:
+                self._cell.wait(timeout=_CELL_EXIT_SECONDS)
+            except subprocess.TimeoutExpired:
+                # Only the local client: nothing may delay the release of the VM.
+                self._cell.kill()
+                self._cell.wait()
             self._cell = None
         self._tasks.clear()
 
@@ -434,12 +443,18 @@ class ColabProvider:
         """Stop the VM and check that Colab no longer lists it."""
         failures = checks = 0
         stopped: set[str] = set()
-        while failures < _STOP_ATTEMPTS and checks < _LATE_VM_CHECKS:
+        again = self._gave_up_on == record.name
+        attempts, late_checks = (1, 1) if again else (_STOP_ATTEMPTS, _LATE_VM_CHECKS)
+        while failures < attempts and checks < late_checks:
             try:
-                running = _sessions_of(record, self._cli.sessions())
+                sessions = self._cli.sessions()
+                running = _sessions_of(record, sessions)
                 for session in running:
                     record = record.model_copy(update={"endpoint": session.endpoint})
-                    self._write_record(record)
+                    try:
+                        self._write_record(record)
+                    except OSError:
+                        logger.exception("Could not save the session record; stopping anyway")
                     self._cli.stop(session.endpoint if session.name == "?" else session.name)
             except (ColabCommandError, MissingToolError) as error:
                 logger.warning("Stopping the VM failed: %s", error)
@@ -454,17 +469,40 @@ class ColabProvider:
                     self._sleep(2**failures)
                 stopped |= endpoints
                 continue
-            age = time.time() - record.started_at
-            if record.endpoint is not None or age > _ALLOCATION_SETTLES_SECONDS:
+            if record.endpoint is not None:
+                return
+            if _is_settled(record):
+                self._report_unidentified(record, sessions)
                 return
             # Colab never said whether it created this VM. It can still appear in the list.
             checks += 1
             self._sleep(_LATE_VM_CHECK_SECONDS)
+        self._gave_up_on = record.name
+        if record.endpoint is None and not failures:
+            raise StopNotConfirmedError(
+                "Colab did not deliver the GPU, nor say whether it created the VM. None is listed "
+                "so far.",
+                hint="Nothing else starts for 10 minutes, in case it appears. Then try again.",
+            )
         raise StopNotConfirmedError(
             f"Could not confirm that the Colab VM '{record.name}' is stopped.",
             hint=(
                 "Run `unspent stop` again in a few minutes, or check with `colab sessions` and "
                 "`colab stop -s NAME`."
+            ),
+        )
+
+    def _report_unidentified(self, record: SessionRecord, sessions: Sequence[Session]) -> None:
+        """Too late to tell a VM of ours from a notebook the user opened since: let them decide."""
+        unknown = [item.endpoint for item in sessions if _may_be_unnamed_vm(record, item)]
+        if not unknown:
+            return
+        self._forget_record()
+        raise StopNotConfirmedError(
+            f"Colab lists a session the studio cannot identify: {', '.join(unknown)}.",
+            hint=(
+                "If you did not open it yourself, run `colab stop -s` with that name. "
+                "Otherwise start again: it will be left alone."
             ),
         )
 
@@ -512,12 +550,20 @@ def _sessions_of(record: SessionRecord, sessions: Sequence[Session]) -> list[Ses
         item
         for item in sessions
         if item.name == record.name
-        or (
-            item.name == "?"
-            and item.hardware == record.gpu
-            and item.endpoint not in record.other_endpoints
-        )
+        or (not _is_settled(record) and _may_be_unnamed_vm(record, item))
     ]
+
+
+def _may_be_unnamed_vm(record: SessionRecord, session: Session) -> bool:
+    return (
+        session.name == "?"
+        and session.hardware == record.gpu
+        and session.endpoint not in record.other_endpoints
+    )
+
+
+def _is_settled(record: SessionRecord) -> bool:
+    return time.time() - record.started_at > _ALLOCATION_SETTLES_SECONDS
 
 
 def _hugging_face_token(models: Sequence[str]) -> str:
