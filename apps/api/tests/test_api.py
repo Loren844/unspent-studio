@@ -1,0 +1,196 @@
+import json
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+from studio_api.app import create_app
+from studio_core.compute.fake import FakeProvider
+from studio_core.media import ffmpeg
+from studio_core.schema import VoiceEngineId
+from studio_pipeline.settings import ProviderId, Settings
+from studio_pipeline.studio import Studio
+from studio_testing import ToneVoice, hears_nothing
+
+# The test client ignores its base URL for WebSockets.
+EVENTS = "ws://localhost/api/events"
+
+SCENES = [
+    {"narration": "One short line here.", "image_prompt": "A pool"},
+    {"narration": "And a second one.", "image_prompt": "A wave"},
+]
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
+    studio = Studio(
+        Settings(home=tmp_path, state=tmp_path / "state", provider=ProviderId.SIMULATED),
+        FakeProvider(),
+        {VoiceEngineId.KOKORO: ToneVoice()},
+        transcriber=hears_nothing,
+        poll_seconds=0.01,
+    )
+    web = tmp_path / "web"
+    web.mkdir()
+    (web / "index.html").write_text("<h1>Studio</h1>")
+    with TestClient(create_app(studio, web), base_url="http://localhost") as client:
+        yield client
+    studio.close()
+
+
+@pytest.fixture
+def project(client: TestClient) -> dict[str, Any]:
+    created = client.post("/api/projects", json={"title": "Tide pools"}).json()
+    edit = {"etag": created["etag"], "scenes": SCENES}
+    view: dict[str, Any] = client.patch("/api/projects/tide-pools", json=edit).json()
+    return view
+
+
+def run(client: TestClient, step: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    started = client.post(f"/api/projects/tide-pools/{step}", json=body)
+    assert started.status_code == 202, started.text
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        job: dict[str, Any] = client.get("/api/projects/tide-pools/jobs").json()[0]
+        if job["state"] != "running":
+            assert job["state"] == "done", job
+            return job
+        time.sleep(0.05)
+    raise AssertionError("the job did not finish")
+
+
+def render(client: TestClient, kind: str) -> dict[str, Any]:
+    quote = client.post("/api/projects/tide-pools/quote", json={"kind": kind}).json()
+    body = {
+        "kind": kind,
+        "quote_id": quote["id"],
+        "gpu": quote["gpu"],
+        "max_units": quote["suggested_max_units"],
+    }
+    return run(client, "render", body)
+
+
+@pytest.mark.media
+def test_a_video_is_made_over_http(client: TestClient, project: dict[str, Any]) -> None:
+    run(client, "voice")
+    render(client, "keyframes")
+    review = {"scene_ids": ["s1", "s2"], "decision": "approved"}
+    assert client.post("/api/projects/tide-pools/review", json=review).status_code == 200
+    job = render(client, "videos")
+    assert job["session"]["simulated"]
+    assert job["session"]["stopped"]
+    run(client, "assemble")
+
+    path = client.get("/api/projects/tide-pools").json()["project"]["export"]["path"]
+    url = f"/api/projects/tide-pools/files/{path}"
+    assert client.get(url).headers["content-type"] == "video/mp4"
+    partial = client.get(url, headers={"Range": "bytes=0-99"})
+    assert partial.status_code == 206
+    [summary] = client.get("/api/projects").json()
+    assert summary["exported"]
+    assert summary["clips_done"] == 2
+
+
+def test_a_stale_edit_is_a_conflict(client: TestClient, project: dict[str, Any]) -> None:
+    edit = {"etag": "old", "settings": {"title": "New"}}
+    response = client.patch("/api/projects/tide-pools", json=edit)
+    assert response.status_code == 409
+    assert response.json()["code"] == "ConflictError"
+    assert "Reload" in response.json()["hint"]
+
+
+def test_a_render_without_a_valid_quote_is_forbidden(
+    client: TestClient, project: dict[str, Any]
+) -> None:
+    body = {"kind": "keyframes", "quote_id": "made-up", "gpu": "L4", "max_units": 50}
+    response = client.post("/api/projects/tide-pools/render", json=body)
+    assert response.status_code == 403
+    assert client.get("/api/projects/tide-pools/jobs").json() == []
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{"Host": "evil.example"}, {"Origin": "https://evil.example"}, {"Origin": "null"}],
+)
+def test_other_web_sites_are_kept_out(client: TestClient, headers: dict[str, str]) -> None:
+    assert client.get("/api/projects", headers=headers).status_code == 403
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(EVENTS, headers=headers),
+    ):
+        pass
+
+
+@pytest.mark.parametrize(
+    "path", ["project.json", ".studio/last-saved.json", "assets/../project.json", "assets/none"]
+)
+def test_only_media_files_are_served(
+    client: TestClient, project: dict[str, Any], path: str
+) -> None:
+    encoded = path.replace("..", "%2e%2e")
+    assert client.get(f"/api/projects/tide-pools/files/{encoded}").status_code == 404
+
+
+def test_changes_made_outside_the_api_are_pushed(
+    client: TestClient, project: dict[str, Any], tmp_path: Path
+) -> None:
+    with client.websocket_connect(EVENTS) as socket:
+        time.sleep(0.5)
+        path = tmp_path / "projects" / "tide-pools" / "project.json"
+        data = json.loads(path.read_text())
+        data["title"] = "Edited by hand"
+        path.write_text(json.dumps(data))
+        event = socket.receive_json()
+    assert event["type"] == "project"
+    assert event["project_id"] == "tide-pools"
+    assert event["etag"] != project["etag"]
+
+
+@pytest.mark.media
+def test_a_voice_is_only_cloned_with_consent(client: TestClient, tmp_path: Path) -> None:
+    sample = tmp_path / "sample.wav"
+    ffmpeg(["-f", "lavfi", "-i", "sine=d=4", str(sample)])
+    form = {"name": "Me", "language": "en", "transcript": "Hello there.", "consent": "false"}
+
+    def upload() -> int:
+        with sample.open("rb") as file:
+            response = client.post("/api/voices/clones", data=form, files={"file": file})
+        return response.status_code
+
+    assert upload() == 403
+    assert client.get("/api/voices/clones").json() == []
+    form["consent"] = "true"
+    assert upload() == 201
+    assert client.delete("/api/voices/clones/me").status_code == 204
+
+
+@pytest.mark.media
+def test_a_voice_can_be_previewed(client: TestClient) -> None:
+    body = {"text": "Hello there", "language": "en", "voice": {"voice": "af-heart"}}
+    response = client.post("/api/voices/preview", json=body)
+    assert response.headers["content-type"] == "audio/wav"
+    assert response.content.startswith(b"RIFF")
+
+
+def test_the_web_ui_is_served_from_the_same_origin(client: TestClient) -> None:
+    assert "Studio" in client.get("/").text
+    assert client.get("/api/catalogue").json()["presets"][0]["name"] == "Cinematic"
+    assert client.get("/api/compute").json()["simulated"]
+
+
+@pytest.mark.media
+def test_a_new_music_track_replaces_the_cached_one(
+    client: TestClient, project: dict[str, Any], tmp_path: Path
+) -> None:
+    track = tmp_path / "track.wav"
+    ffmpeg(["-f", "lavfi", "-i", "sine=d=1", str(track)])
+    with track.open("rb") as file:
+        saved = client.put("/api/projects/tide-pools/music", files={"file": file}).json()
+    path = saved["project"]["music"]["path"]
+    response = client.get(f"/api/projects/tide-pools/files/{path}")
+    assert response.headers["cache-control"] == "no-cache"
+    removed = client.delete("/api/projects/tide-pools/music").json()
+    assert removed["project"]["music"] is None

@@ -1,0 +1,57 @@
+"""Live updates over WebSocket.
+
+Events come from watching the files, not from hooks in the code. A render started from the CLI or
+by an assistant through MCP therefore shows up in the browser exactly like one started there.
+"""
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+from studio_core.errors import StudioError
+from studio_pipeline.studio import Studio
+
+from studio_api.views import Event, JobEvent, ProjectEvent
+
+_POLL_SECONDS = 0.3
+
+type _Stamp = tuple[int, int]
+
+logger = logging.getLogger(__name__)
+
+
+def _stamps(root: Path) -> dict[Path, _Stamp]:
+    stamps: dict[Path, _Stamp] = {}
+    for pattern in ("*/project.json", "*/jobs/*.json"):
+        for path in root.glob(pattern):
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                continue
+            stamps[path] = (stat.st_mtime_ns, stat.st_ino)
+    return stamps
+
+
+async def watch(studio: Studio) -> AsyncIterator[Event]:
+    """Yield an event for every project or job file that changes from now on."""
+    root = studio.settings.projects
+    seen = await asyncio.to_thread(_stamps, root)
+    while True:
+        await asyncio.sleep(_POLL_SECONDS)
+        current = await asyncio.to_thread(_stamps, root)
+        changed = [path for path, stamp in current.items() if seen.get(path) != stamp]
+        seen = current
+        for path in changed:
+            try:
+                yield await asyncio.to_thread(_describe, studio, path)
+            except StudioError as error:
+                # For instance a hand edit in progress. The next save triggers a new event.
+                logger.warning("Skipped a change: %s", error)
+
+
+def _describe(studio: Studio, path: Path) -> Event:
+    if path.parent.name == "jobs":
+        return JobEvent(job=studio.job(path.parent.parent.name, path.stem))
+    loaded = studio.store.load(path.parent.name)
+    return ProjectEvent(project_id=loaded.project.id, etag=loaded.etag)
