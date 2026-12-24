@@ -1,5 +1,6 @@
 # Local project data: never commit renders, voice samples or model weights
 /projects/
+/voices/
 /models/
 *.safetensors
 *.onnx
