@@ -1,0 +1,127 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+import { StopMachine } from "@/components/shell/stop-machine";
+import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
+import type { Compute } from "@/lib/api-types";
+import { units } from "@/lib/format";
+import { useStudio } from "@/state/studio";
+
+/** Who renders, what is left to spend, and whether anything is running right now. */
+export function MachinePanel() {
+  const { compute } = useStudio();
+  const { data, error, loading, reload } = compute;
+  return (
+    <aside id="machine" aria-labelledby="machine-title" className="grid content-start gap-4">
+      <div className="flex h-10 items-center justify-between gap-3 border-b">
+        <h2 id="machine-title" className="font-medium">
+          Render machine
+        </h2>
+        <Button variant="ghost" size="sm" disabled={loading} onClick={() => void reload()}>
+          {loading ? "Checking" : "Check again"}
+        </Button>
+      </div>
+      {error && <Notice tone="problem" title={error.message} detail={error.hint} />}
+      {!data && !error && <p className="text-muted-foreground">Asking for your unit balance.</p>}
+      {data && !error && <Account compute={data} />}
+    </aside>
+  );
+}
+
+function Account({ compute }: { compute: Compute }) {
+  const { simulated, account } = compute;
+  if (simulated) {
+    return (
+      <>
+        <Headline value="Simulated" />
+        <p>
+          Images and clips are placeholders. Nothing is spent and no Google account is used.
+          Narration, captions and editing are real.
+        </p>
+        <RunningMachines sessions={account.active_sessions} />
+        <p className="text-sm text-muted-foreground">
+          To render for real, restart <code>unspent ui</code> without{" "}
+          <code>UNSPENT_PROVIDER=simulated</code>. You need a paid Google plan that includes Colab
+          compute units.
+        </p>
+      </>
+    );
+  }
+  if (!account.connected) return <NotConnected problem={account.problem} />;
+  return (
+    <>
+      {account.balance === null ? (
+        <Headline value="Connected" />
+      ) : (
+        <Headline value={units(account.balance)} unit="units left" />
+      )}
+      <p className="text-muted-foreground">
+        Compute units of your paid Google plan. Images and clips use them; narration and editing run
+        on this computer and do not.
+      </p>
+      <RunningMachines sessions={account.active_sessions} />
+    </>
+  );
+}
+
+function Headline({ value, unit }: { value: string; unit?: string }) {
+  return (
+    <p className="text-5xl leading-none font-slate">
+      {value}
+      {unit && <span className="text-xl text-muted-foreground"> {unit}</span>}
+    </p>
+  );
+}
+
+function RunningMachines({ sessions }: { sessions: string[] }) {
+  if (sessions.length === 0) return <p>No machine is running.</p>;
+  return (
+    <div className="grid gap-3 rounded-md border border-primary/60 px-4 py-3">
+      <p className="font-medium text-primary">
+        {sessions.length === 1 ? "A machine is running" : "Machines are running"}
+      </p>
+      <ul className="wrap-anywhere">
+        {sessions.map((session) => (
+          <li key={session}>{session}</li>
+        ))}
+      </ul>
+      <StopMachine />
+    </div>
+  );
+}
+
+function NotConnected({ problem }: { problem: string | null }) {
+  return (
+    <>
+      <Headline value="Not connected" />
+      {problem && <Notice tone="problem" title={problem} />}
+      <ol className="grid gap-3">
+        <Instruction number={1}>
+          In a terminal, run <Command>colab sessions</Command> and follow the sign-in link.
+        </Instruction>
+        <Instruction number={2}>Come back here and choose “Check again”.</Instruction>
+      </ol>
+      <p className="text-sm text-muted-foreground">
+        You need a paid Google plan that includes Colab compute units. Until then you can write
+        storyboards and record narration.
+      </p>
+    </>
+  );
+}
+
+function Instruction({ number, children }: { number: number; children: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span aria-hidden className="text-lg leading-6 font-slate text-primary">
+        {number}
+      </span>
+      <span>{children}</span>
+    </li>
+  );
+}
+
+function Command({ children }: { children: string }) {
+  return <code className="rounded-sm bg-rebate px-1.5 py-0.5 whitespace-nowrap">{children}</code>;
+}

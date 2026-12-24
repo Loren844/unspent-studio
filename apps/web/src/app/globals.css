@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+/*
+ * An edit suite is painted neutral gray so that nothing tints the picture. Two wax pencils mark
+ * the work: yellow circles the good takes, red crosses out the others. No other color is used.
+ */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-background: #181818;
+  --color-card: #202020;
+  --color-secondary: #2c2c2c;
+  --color-border: #383838;
+  /* Edges of controls: 3:1 against the surfaces they sit on. */
+  --color-input: #747474;
+  --color-foreground: #edece7;
+  --color-muted-foreground: #a8a8a3;
+  --color-primary: #f2d14f;
+  --color-primary-foreground: #1c1900;
+  --color-destructive: #ff8e70;
+  --color-destructive-foreground: #240900;
+  --color-ring: #f2d14f;
+  /* The black border of film stock, around every frame. */
+  --color-rebate: #0b0b0b;
+
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+
+  --radius-*: initial;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+
+  --animate-mark: mark 420ms cubic-bezier(0.3, 0, 0.2, 1) both;
+  --animate-pending: pending 1.6s ease-in-out infinite;
+
+  @keyframes mark {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes pending {
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: dark;
+    background: var(--color-background);
+    accent-color: var(--color-primary);
+    /* Keeps focused fields clear of the sticky reel. */
+    scroll-padding-block: 4rem 14rem;
+  }
+
+  body {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* The narrow cut of the typeface, for titles and frame numbers. */
+@utility font-slate {
+  font-stretch: 76%;
+  font-weight: 640;
+  letter-spacing: -0.005em;
+}
+
+@utility scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-input) transparent;
+}
