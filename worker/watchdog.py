@@ -13,7 +13,6 @@ import logging
 import os
 import threading
 import time
-import urllib.error
 import urllib.request
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -116,7 +115,8 @@ def watch(lease: Lease, release: Callable[[], None], sleep: Callable[[float], No
     while True:
         try:
             release()
-        except (urllib.error.URLError, OSError):
+        except Exception:
+            # Whatever went wrong, giving up would leave the VM running and spending.
             logger.exception("Release failed, trying again")
             sleep(RETRY_SECONDS)
         else:

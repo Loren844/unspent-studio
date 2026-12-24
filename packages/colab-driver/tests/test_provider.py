@@ -1,3 +1,4 @@
+import subprocess
 import time
 from pathlib import Path
 
@@ -134,7 +135,11 @@ def test_interrupting_the_setup_releases_the_vm(colab: FakeColab, provider: Cola
 
 @needs_sshd
 def test_the_hugging_face_token_only_travels_through_stdin(
-    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    colab: FakeColab,
+    provider: ColabProvider,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     clip = VideoTask("s1", VideoModel.LTX25, "Pan", tmp_path / "k.png", frames=49, fps=24, seed=3)
     monkeypatch.delenv("HF_TOKEN", raising=False)
@@ -144,7 +149,15 @@ def test_the_hugging_face_token_only_travels_through_stdin(
 
     monkeypatch.setenv("HF_TOKEN", "hf_test")
     provider.start(Gpu.L4, [clip], LIMITS, lambda _: None)
-    assert (colab.home / "bootstrap-token").read_text() == "hf_test"
+    received = colab.home / "bootstrap-token"
+    assert received.read_text() == "hf_test"
+    leaks = [
+        path
+        for path in tmp_path.rglob("*")
+        if path.is_file() and path != received and b"hf_test" in path.read_bytes()
+    ]
+    assert leaks == []
+    assert "hf_test" not in caplog.text
 
 
 def test_the_free_tier_is_refused_before_any_vm_exists(
@@ -172,6 +185,103 @@ def test_a_vm_created_by_a_timed_out_request_is_released(
         start(provider, Gpu.A100)
     assert colab.state["log"] == ["new A100", "stop m-s-0"]
     assert colab.state["sessions"] == []
+
+
+def test_a_vm_that_appears_late_is_still_released(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    colab.configure(slow_gpus=["A100"], late_seconds=1)
+    with pytest.raises(GpuUnavailableError):
+        start(provider, Gpu.A100)
+    assert colab.state["log"] == ["new A100", "stop m-s-0"]
+
+
+def test_an_allocation_nobody_can_confirm_is_reported_and_blocks_the_next_one(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    colab.configure(slow_gpus=["A100"], late_seconds=6)
+    with pytest.raises(StopNotConfirmedError):
+        start(provider, Gpu.A100)
+    with pytest.raises(StopNotConfirmedError):
+        start(provider)
+    assert colab.state["log"] == ["new A100"]
+    time.sleep(1.5)
+    provider.stop()
+    assert colab.state["sessions"] == []
+
+
+def test_a_plain_refusal_leaves_nothing_to_look_for(
+    colab: FakeColab, provider: ColabProvider, tmp_path: Path
+) -> None:
+    colab.configure(refused_gpus=["A100"])
+    with pytest.raises(GpuUnavailableError):
+        start(provider, Gpu.A100)
+    assert not (tmp_path / "state" / "colab-session.json").exists()
+
+
+@needs_sshd
+def test_reconnecting_never_creates_a_vm(colab: FakeColab, provider: ColabProvider) -> None:
+    start(provider)
+    image = provider.submit(IMAGE)
+    # Colab took the machine back.
+    colab.configure(sessions=[])
+    colab.drop_connections()
+    with pytest.raises(ConnectionLostError):
+        provider.poll(image)
+    assert colab.state["log"] == ["new L4"]
+
+
+@needs_sshd
+def test_a_dead_watchdog_ends_the_session(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(provider_module, "LEASE_SECONDS", 2)
+    monkeypatch.setattr(provider_module, "_SETUP_LEASE_SECONDS", 60)
+    start(provider)
+    subprocess.run(["pkill", "-KILL", "-f", f"{colab.home}/vm/content/watchdog.py"], check=True)
+    deadline = time.monotonic() + 20
+    while provider.status().state is SessionState.READY:
+        assert time.monotonic() < deadline
+        time.sleep(0.1)
+    with pytest.raises(ConnectionLostError):
+        provider.submit(IMAGE)
+
+
+@needs_sshd
+def test_the_limit_stays_safe_when_another_session_is_open(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    mine = {"name": "notebook", "endpoint": "m-s-user", "gpu": "L4"}
+    colab.configure(sessions=[mine], rate=10.0)
+    start(provider)
+    # 10 units an hour each. The account only shows the total, which can only stop us early.
+    assert provider.status().units_per_hour == 20
+    provider.stop()
+    assert colab.state["sessions"] == [mine]
+
+
+@needs_sshd
+def test_another_process_can_stop_a_vm_this_one_never_saw(
+    colab: FakeColab, provider: ColabProvider, tmp_path: Path
+) -> None:
+    witness = make_provider(colab, tmp_path / "state")
+    start(provider)
+    witness.stop()
+    assert colab.state["sessions"] == []
+
+
+@needs_sshd
+def test_a_new_session_first_releases_the_one_left_by_a_crash(
+    colab: FakeColab, provider: ColabProvider, tmp_path: Path
+) -> None:
+    crashed = make_provider(colab, tmp_path / "state")
+    start(crashed)
+    crashed._closing.set()
+    messages = start(provider)
+    assert messages[0] == "Releasing the machine of an earlier session"
+    assert len(colab.state["sessions"]) == 1
+    assert [entry.split()[0] for entry in colab.state["log"]] == ["new", "stop", "new"]
+    crashed._disconnect()
 
 
 def test_a_vm_without_a_watchdog_is_never_kept(colab: FakeColab, provider: ColabProvider) -> None:

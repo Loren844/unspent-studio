@@ -12,12 +12,8 @@ from studio_core.compute.base import ComputeError, Gpu, GpuUnavailableError
 from studio_core.errors import MissingToolError
 
 _SESSION_LINE = re.compile(r"^\[(?P<name>[^\]]+)\] (?P<endpoint>\S+) \| Hardware: (?P<gpu>\S+)")
-_CAPACITY_SIGNS = (
-    "Allocation refused",
-    "Backend rejected accelerator",
-    "Backend returned HTTP 50",
-    "timed out",
-)
+_REFUSED_SIGNS = ("Allocation refused", "Backend rejected accelerator")
+_UNCERTAIN_SIGNS = ("Backend returned HTTP 50", "timed out")
 _QUICK_SECONDS = 90
 _ALLOCATE_SECONDS = 420
 
@@ -43,6 +39,10 @@ class ColabCommandError(ComputeError):
 
 class NotSignedInError(ColabCommandError):
     """No Google account is connected yet."""
+
+
+class UncertainAllocationError(GpuUnavailableError):
+    """Colab did not deliver the GPU, but may still have created the VM."""
 
 
 def find_colab() -> str:
@@ -103,11 +103,12 @@ class ColabCli:
         try:
             self._run(["new", "-s", name, "--gpu", gpu.value], timeout=_ALLOCATE_SECONDS)
         except ColabCommandError as error:
-            if any(sign in error.message for sign in _CAPACITY_SIGNS):
-                raise GpuUnavailableError(
-                    f"Colab has no {gpu} for this account right now.",
-                    hint="Try again later or choose another GPU.",
-                ) from error
+            message = f"Colab has no {gpu} for this account right now."
+            hint = "Try again later or choose another GPU."
+            if any(sign in error.message for sign in _REFUSED_SIGNS):
+                raise GpuUnavailableError(message, hint=hint) from error
+            if any(sign in error.message for sign in _UNCERTAIN_SIGNS):
+                raise UncertainAllocationError(message, hint=hint) from error
             raise
 
     def upload(self, name: str, source: Path, destination: str) -> None:

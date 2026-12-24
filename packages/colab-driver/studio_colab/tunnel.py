@@ -44,7 +44,11 @@ class Tunnel:
         # Unix socket paths are limited to about 100 characters, so stay out of deep folders.
         self._folder = tempfile.TemporaryDirectory(prefix="studio-ssh-")
         self._control = Path(self._folder.name) / "control"
-        proxy = [colab, "ssh", "--proxy-mode", "-s", session, "-i", str(key)]
+        # By default, proxy mode creates a VM when the named one is gone: a reconnection could then
+        # start a machine nobody approved. The mode the tool uses for `colab ssh -- COMMAND` only
+        # connects to existing VMs. The option is hidden, hence the exact version requirement.
+        existing_only = ["--colab-internal-mode", "cmd"]
+        proxy = [colab, "ssh", "--proxy-mode", *existing_only, "-s", session, "-i", str(key)]
         self._options = [
             *("-i", str(key), "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes"),
             *("-o", f"ProxyCommand={shlex.join(proxy)}"),

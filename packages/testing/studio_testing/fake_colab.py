@@ -13,6 +13,7 @@ import os
 import shlex
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,11 @@ def option(arguments: list[str], name: str) -> str:
     return arguments[arguments.index(name) + 1]
 
 
+def visible_sessions(state: dict[str, Any]) -> list[dict[str, Any]]:
+    """A VM can take a while to show up in Colab's list."""
+    return [item for item in state["sessions"] if item.get("visible_at", 0) <= time.time()]
+
+
 def usage() -> None:
     state = load()
     running = len(state["sessions"])
@@ -52,9 +58,14 @@ def usage() -> None:
 
 def sessions() -> None:
     state = load()
-    if not state["sessions"]:
+    if state["failing_lists"] > 0:
+        state["failing_lists"] -= 1
+        save(state)
+        fail("ConnectionError: could not reach colab.research.google.com")
+    listed = visible_sessions(state)
+    if not listed:
         print("[colab] No active sessions found on server.")
-    for item in state["sessions"]:
+    for item in listed:
         print(
             f"[{item['name']}] {item['endpoint']} | Hardware: {item['gpu']} | Shape: Standard"
             " | Variant: GPU"
@@ -68,7 +79,10 @@ def new(arguments: list[str]) -> None:
     slow = gpu in state["slow_gpus"]
     name = "?" if slow else option(arguments, "-s")
     endpoint = f"m-s-{len(state['log'])}"
-    state["sessions"].append({"name": name, "endpoint": endpoint, "gpu": gpu})
+    visible_at = time.time() + (state["late_seconds"] if slow else 0)
+    state["sessions"].append(
+        {"name": name, "endpoint": endpoint, "gpu": gpu, "visible_at": visible_at}
+    )
     state["log"].append(f"new {gpu}")
     save(state)
     (VM / "content").mkdir(parents=True, exist_ok=True)
@@ -89,6 +103,8 @@ def stop(arguments: list[str]) -> None:
     state["sessions"] = kept
     state["log"].append(f"stop {target}")
     save(state)
+    # What runs on a VM ends with it.
+    subprocess.run(["pkill", "-KILL", "-f", str(VM / "content" / "watchdog.py")], check=False)
     print("[colab] Session terminated.")
 
 
@@ -112,7 +128,13 @@ def upload(arguments: list[str]) -> None:
 
 
 def ssh(arguments: list[str]) -> None:
-    if load()["offline"]:
+    state, name = load(), option(arguments, "-s")
+    if all(item["name"] != name for item in state["sessions"]):
+        if "--colab-internal-mode" in arguments:
+            fail(f"[colab] session '{name}' not found.")
+        # Like the real tool, whose default is to create what is missing.
+        new(["-s", name, "--gpu", "CPU"])
+    if state["offline"]:
         fail("Runtime sshd unreachable")
     public_key = Path(option(arguments, "-i") + ".pub").read_text()
     (HOME / "authorized_keys").write_text(public_key)
@@ -153,4 +175,6 @@ COMMANDS: dict[str, Callable[[list[str]], None]] = {
 }
 
 if __name__ == "__main__":
+    with (HOME / "commands.log").open("a") as log:
+        log.write(shlex.join(sys.argv[1:]) + "\n")
     COMMANDS[sys.argv[1]](sys.argv[2:])

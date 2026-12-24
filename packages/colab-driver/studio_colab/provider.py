@@ -13,12 +13,14 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import httpx
+from pydantic import Field
 from studio_core.compute.base import (
     Account,
     ComputeError,
     ConnectionLostError,
     Estimate,
     Gpu,
+    GpuUnavailableError,
     InsufficientUnitsError,
     Progress,
     SessionLimits,
@@ -36,7 +38,7 @@ from studio_core.schema import Model
 from studio_core.store import write_atomic
 
 from studio_colab import estimates
-from studio_colab.cli import ColabCli, ColabCommandError, Session
+from studio_colab.cli import ColabCli, ColabCommandError, Session, UncertainAllocationError
 from studio_colab.remote import Comfy, Watchdog
 from studio_colab.tunnel import Tunnel, ensure_key, free_port
 from studio_colab.workflows import WORKER, build_workflow
@@ -50,6 +52,11 @@ _RENEW_SECONDS = 30
 _WATCHDOG_START_SECONDS = 90
 _SETUP_SECONDS = 30 * 60
 _STOP_ATTEMPTS = 5
+_LATE_VM_CHECKS = 12
+_LATE_VM_CHECK_SECONDS = 5
+_ALLOCATION_SETTLES_SECONDS = 600
+"""After this long, a VM that Colab still does not list was never created."""
+_RATE_CHECK_SECONDS = 120
 _REMOTE_FOLDER = "/content/studio"
 
 logger = logging.getLogger(__name__)
@@ -62,6 +69,9 @@ class SessionRecord(Model):
     gpu: Gpu
     started_at: float
     endpoint: str | None = None
+    """Unknown until Colab confirms the VM. It may exist all the same."""
+    other_endpoints: list[str] = Field(default_factory=list)
+    """VMs that were already running, which are not ours to stop."""
     units_per_hour: float
 
 
@@ -87,7 +97,7 @@ class ColabProvider:
         self._record_path = state_folder / "colab-session.json"
         self._key_path = state_folder / "ssh" / "id_ed25519"
         self._measurements = estimates.Measurements(state_folder / "colab-measurements.json")
-        self._record = self._read_record()
+        self._record: SessionRecord | None = None
         self._state = SessionState.STOPPED
         self._tunnel: Tunnel | None = None
         self._comfy: Comfy | None = None
@@ -97,6 +107,8 @@ class ColabProvider:
         self._closing = threading.Event()
         self._connection_lock = threading.Lock()
         self._keeper: threading.Thread | None = None
+        self._affordable = 0.0
+        self._rate_is_exact = False
 
     # Account and cost
 
@@ -122,14 +134,19 @@ class ColabProvider:
     ) -> None:
         models = sorted({task.model.value for task in tasks})
         token = _hugging_face_token(models)
+        leftover = self._read_record()
+        if leftover is not None:
+            progress("Releasing the machine of an earlier session")
+            self._release(leftover)
+            self._forget_record()
         progress("Checking the unit balance")
-        units = self._affordable_units(limits)
+        self._affordable = self._affordable_units(limits)
         began = time.time()
         try:
             self._allocate(gpu, progress)
-            self._start_watchdog(limits, units, progress)
+            self._start_watchdog(limits, progress)
             self._connect(progress)
-            self._apply_measured_rate(units, began)
+            self._measure_rate()
             self._install(models, token, progress)
         except BaseException:
             # Ctrl+C included: never leave without releasing the VM.
@@ -141,27 +158,20 @@ class ColabProvider:
     def status(self) -> SessionStatus:
         if self._record is None:
             return SessionStatus(SessionState.STOPPED)
-        elapsed = time.time() - self._record.started_at
-        return SessionStatus(
-            state=self._state,
-            gpu=self._record.gpu,
-            elapsed_seconds=elapsed,
-            units_used=round(elapsed / 3600 * self._record.units_per_hour, 3),
-            units_per_hour=self._record.units_per_hour,
-        )
+        return _describe(self._record, self._state)
 
     def stop(self) -> SessionStatus:
+        # Another process may have started the VM, so what this one remembers is not enough.
         record = self._record or self._read_record()
-        final = self.status()
         self._disconnect()
-        if record is not None:
-            self._release(record)
-            self._record_path.unlink(missing_ok=True)
         self._record = None
         self._state = SessionState.STOPPED
-        return SessionStatus(
-            SessionState.STOPPED, final.gpu, final.elapsed_seconds, final.units_used
-        )
+        if record is None:
+            return SessionStatus(SessionState.STOPPED)
+        final = _describe(record, SessionState.STOPPED)
+        self._release(record)
+        self._forget_record()
+        return final
 
     # Tasks
 
@@ -222,37 +232,31 @@ class ColabProvider:
             name=f"studio-{secrets.token_hex(3)}",
             gpu=gpu,
             started_at=time.time(),
+            other_endpoints=sorted(before),
             units_per_hour=estimates.reference_rate(gpu),
         )
         self._save_record(record)
         self._state = SessionState.STARTING
         try:
             self._cli.new(record.name, gpu)
-        finally:
-            created = self._find_created(record, before)
-            if created is not None:
-                self._save_record(record.model_copy(update={"endpoint": created.endpoint}))
+        except UncertainAllocationError:
+            raise
+        except GpuUnavailableError:
+            # A plain refusal: there is no VM to look for.
+            self._record = None
+            self._forget_record()
+            raise
+        created = next(iter(_sessions_of(record, self._cli.sessions())), None)
         if created is None:
             raise ComputeError("Colab reported a new VM, but it is not in the session list.")
+        self._save_record(record.model_copy(update={"endpoint": created.endpoint}))
 
-    def _find_created(self, record: SessionRecord, before: set[str]) -> Session | None:
-        """The new VM. A request that timed out may still have produced one, without a name."""
-        sessions = self._cli.sessions()
-        named = [session for session in sessions if session.name == record.name]
-        nameless = [
-            session
-            for session in sessions
-            if session.name == "?"
-            and session.hardware == record.gpu
-            and session.endpoint not in before
-        ]
-        return next(iter(named + nameless), None)
-
-    def _start_watchdog(self, limits: SessionLimits, units: float, progress: Progress) -> None:
+    def _start_watchdog(self, limits: SessionLimits, progress: Progress) -> None:
         progress("Starting the watchdog")
         record = self._require_record()
         elapsed = time.time() - record.started_at
-        limit = min(limits.max_minutes * 60, units / record.units_per_hour * 3600) - elapsed
+        seconds_paid_for = self._affordable / record.units_per_hour * 3600
+        limit = min(limits.max_minutes * 60, seconds_paid_for) - elapsed
         self._cli.upload(record.name, WORKER / "watchdog.py", "/content/watchdog.py")
         arguments = [
             *("--port", str(WATCHDOG_PORT), "--lease", str(_SETUP_LEASE_SECONDS)),
@@ -287,20 +291,29 @@ class ColabProvider:
         self._watchdog = Watchdog(f"http://127.0.0.1:{watchdog_port}")
         self._watchdog.renew(_SETUP_LEASE_SECONDS)
         self._closing.clear()
+        self._rate_is_exact = False
         self._keeper = threading.Thread(target=self._keep_alive, name="colab-lease", daemon=True)
         self._keeper.start()
 
-    def _apply_measured_rate(self, units: float, began: float) -> None:
-        """Replace the reference rate by the real one, and the VM's deadline with it."""
+    def _measure_rate(self) -> None:
+        """Replace the reference rate by what Colab reports, and the VM's deadline with it.
+
+        Colab only gives the rate of the whole account. With another session open, it is too high
+        for this VM: good enough to stop early rather than late, but not worth remembering.
+        """
         usage = self._cli.usage()
-        # The rate covers the whole account, so it only means something with one VM running.
-        if usage.units_per_hour <= 0 or usage.assignments != 1 or self._watchdog is None:
+        watchdog, record = self._watchdog, self._record
+        if usage.units_per_hour <= 0 or watchdog is None or record is None:
             return
-        record = self._require_record()
-        self._save_record(record.model_copy(update={"units_per_hour": usage.units_per_hour}))
-        self._measurements.add(estimates.rate_key(record.gpu), usage.units_per_hour)
-        elapsed = time.time() - began
-        self._watchdog.tighten_limit(units / usage.units_per_hour * 3600 - elapsed)
+        rate = usage.units_per_hour
+        if usage.assignments == 1:
+            self._rate_is_exact = True
+            self._measurements.add(estimates.rate_key(record.gpu), rate)
+        else:
+            rate = max(rate, record.units_per_hour)
+        self._save_record(record.model_copy(update={"units_per_hour": rate}))
+        elapsed = time.time() - record.started_at
+        watchdog.tighten_limit(self._affordable / rate * 3600 - elapsed)
 
     def _install(self, models: Sequence[str], token: str, progress: Progress) -> None:
         tunnel, watchdog = self._tunnel, self._watchdog
@@ -335,15 +348,28 @@ class ColabProvider:
     # Connection upkeep
 
     def _keep_alive(self) -> None:
+        renewed = measured = time.monotonic()
         while not self._closing.wait(self._renew_seconds):
             watchdog = self._watchdog
             if watchdog is None:
                 return
             try:
                 watchdog.renew(LEASE_SECONDS)
+                renewed = time.monotonic()
             except httpx.HTTPError:
+                if time.monotonic() - renewed > LEASE_SECONDS:
+                    # The VM is gone, or its watchdog is: neither may be used any longer.
+                    logger.error("The watchdog has not answered for too long")  # noqa: TRY400
+                    self._state = SessionState.LOST
+                    return
                 logger.warning("Could not renew the lease of the VM; reconnecting")
                 self._reopen()
+            if not self._rate_is_exact and time.monotonic() - measured > _RATE_CHECK_SECONDS:
+                measured = time.monotonic()
+                try:
+                    self._measure_rate()
+                except (ComputeError, httpx.HTTPError) as error:
+                    logger.warning("Could not read the unit rate: %s", error)
 
     def _call[T](self, action: Callable[[Comfy], T]) -> T:
         comfy = self._comfy
@@ -406,26 +432,39 @@ class ColabProvider:
 
     def _release(self, record: SessionRecord) -> None:
         """Stop the VM and check that Colab no longer lists it."""
-        for attempt in range(_STOP_ATTEMPTS):
-            if attempt:
-                self._sleep(2**attempt)
+        failures = checks = 0
+        stopped: set[str] = set()
+        while failures < _STOP_ATTEMPTS and checks < _LATE_VM_CHECKS:
             try:
-                running = [
-                    session
-                    for session in self._cli.sessions()
-                    if session.name == record.name or session.endpoint == record.endpoint
-                ]
-                if not running:
-                    return
+                running = _sessions_of(record, self._cli.sessions())
                 for session in running:
+                    record = record.model_copy(update={"endpoint": session.endpoint})
+                    self._write_record(record)
                     self._cli.stop(session.endpoint if session.name == "?" else session.name)
             except (ColabCommandError, MissingToolError) as error:
                 logger.warning("Stopping the VM failed: %s", error)
+                failures += 1
+                self._sleep(2**failures)
+                continue
+            if running:
+                # Look again. A VM that is still listed after a stop counts as a failure.
+                endpoints = {session.endpoint for session in running}
+                if endpoints & stopped:
+                    failures += 1
+                    self._sleep(2**failures)
+                stopped |= endpoints
+                continue
+            age = time.time() - record.started_at
+            if record.endpoint is not None or age > _ALLOCATION_SETTLES_SECONDS:
+                return
+            # Colab never said whether it created this VM. It can still appear in the list.
+            checks += 1
+            self._sleep(_LATE_VM_CHECK_SECONDS)
         raise StopNotConfirmedError(
             f"Could not confirm that the Colab VM '{record.name}' is stopped.",
             hint=(
-                "Run `colab sessions`, then `colab stop -s NAME`. The watchdog on the VM releases "
-                f"it by itself after {LEASE_SECONDS // 60} minutes without contact."
+                "Run `unspent stop` again in a few minutes, or check with `colab sessions` and "
+                "`colab stop -s NAME`."
             ),
         )
 
@@ -438,13 +477,47 @@ class ColabProvider:
 
     def _save_record(self, record: SessionRecord) -> None:
         self._record = record
+        self._write_record(record)
+
+    def _write_record(self, record: SessionRecord) -> None:
         write_atomic(self._record_path, record.model_dump_json(indent=2).encode())
+
+    def _forget_record(self) -> None:
+        self._record_path.unlink(missing_ok=True)
 
     def _read_record(self) -> SessionRecord | None:
         try:
             return SessionRecord.model_validate(json.loads(self._record_path.read_bytes()))
         except FileNotFoundError:
             return None
+
+
+def _describe(record: SessionRecord, state: SessionState) -> SessionStatus:
+    elapsed = time.time() - record.started_at
+    return SessionStatus(
+        state=state,
+        gpu=record.gpu,
+        elapsed_seconds=elapsed,
+        units_used=round(elapsed / 3600 * record.units_per_hour, 3),
+        units_per_hour=record.units_per_hour,
+    )
+
+
+def _sessions_of(record: SessionRecord, sessions: Sequence[Session]) -> list[Session]:
+    """The VM of this record, among those Colab lists."""
+    if record.endpoint is not None:
+        return [item for item in sessions if record.endpoint == item.endpoint]
+    # A request that timed out can still produce a VM, which then has no name.
+    return [
+        item
+        for item in sessions
+        if item.name == record.name
+        or (
+            item.name == "?"
+            and item.hardware == record.gpu
+            and item.endpoint not in record.other_endpoints
+        )
+    ]
 
 
 def _hugging_face_token(models: Sequence[str]) -> str:

@@ -1,3 +1,4 @@
+import http.client
 import importlib.util
 import json
 import threading
@@ -40,6 +41,18 @@ def test_an_unrenewed_lease_releases_the_vm() -> None:
     lease = watchdog.Lease(60, 3600, clock)
     watchdog.watch(lease, lambda: released.append(clock.now), clock.sleep)
     assert released == [60]
+
+
+def test_the_release_is_tried_again_whatever_goes_wrong() -> None:
+    clock, attempts = Clock(), []
+
+    def release() -> None:
+        attempts.append(clock.now)
+        if len(attempts) < 3:
+            raise http.client.BadStatusLine("garbage")
+
+    watchdog.watch(watchdog.Lease(60, 3600, clock), release, clock.sleep)
+    assert attempts == [60, 75, 90]
 
 
 def test_renewing_does_not_move_the_hard_limit() -> None:
