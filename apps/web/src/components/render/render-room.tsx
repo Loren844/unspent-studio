@@ -20,7 +20,7 @@ export function RenderRoom() {
   const isExported = view.project.export.state === "done";
 
   return (
-    <main className="mx-auto grid w-full max-w-[96rem] gap-x-14 gap-y-10 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:px-8 lg:py-10">
+    <main className="grid w-full max-w-[120rem] gap-x-14 gap-y-10 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:px-8 lg:py-10">
       {isExported && (
         <div className="lg:col-start-2 lg:row-start-1">
           <FinishedVideo />

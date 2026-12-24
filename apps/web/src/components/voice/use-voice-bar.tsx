@@ -36,7 +36,7 @@ export function UseVoiceBar({ voice }: { voice: VoiceConfig }) {
   return (
     <div className="sticky bottom-0 -mx-4 grid gap-3 border-t bg-background px-4 py-3 lg:mx-0 lg:px-0">
       {error && <Notice tone="problem" title={error.message} detail={error.hint} />}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p role="status" className="min-w-52 flex-1 text-muted-foreground">
           {isSame && "This is the voice of the video."}
           {!isSame &&
@@ -44,9 +44,11 @@ export function UseVoiceBar({ voice }: { voice: VoiceConfig }) {
               ? `${plural(recorded, "narration")} will have to be recorded again.`
               : "Nothing is recorded yet, so nothing is lost.")}
         </p>
-        <Button disabled={isSame || busy} onClick={() => void apply()}>
-          {isSame ? "In use" : "Use this voice"}
-        </Button>
+        {!isSame && (
+          <Button disabled={busy} onClick={() => void apply()}>
+            Use this voice
+          </Button>
+        )}
       </div>
     </div>
   );

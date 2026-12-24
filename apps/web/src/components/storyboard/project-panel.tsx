@@ -35,6 +35,7 @@ export function ProjectPanel() {
       aria-label="Whole video"
       className="min-h-0 scrollbar-slim overflow-y-auto max-lg:border-b"
     >
+      <h2 className="sr-only max-lg:hidden">Whole video</h2>
       <h2 className="lg:hidden">
         <button
           type="button"

@@ -201,7 +201,7 @@ function ApprovalForm({ quote, compute, isStale, onGpuChange, onRefused }: Appro
         className="h-auto min-h-10 justify-self-start py-2 whitespace-normal"
       >
         {estimate.simulated
-          ? `Render ${work} as placeholders, nothing is spent`
+          ? `Render ${work} (simulated, nothing is spent)`
           : `Render ${work}, spend up to ${units(maxUnits)} units`}
       </Button>
     </form>

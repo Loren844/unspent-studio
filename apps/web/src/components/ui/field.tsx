@@ -36,7 +36,7 @@ interface FieldProps {
 /** A labelled control. The control must use `id`, and `${id}-hint` as description if any. */
 export function Field({ id, label, aside, hint, className, children }: FieldProps) {
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    <div className={cn("grid content-start gap-1.5", className)}>
       <div className="flex min-h-6 items-center justify-between gap-3">
         <label htmlFor={id} className="font-medium">
           {label}

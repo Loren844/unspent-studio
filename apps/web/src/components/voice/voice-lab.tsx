@@ -64,7 +64,7 @@ interface LabProps {
 function Lab({ language, current, children }: LabProps) {
   const clones = useResource(api.clones);
   return (
-    <main className="mx-auto grid w-full max-w-[96rem] gap-x-14 gap-y-12 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:px-8 lg:py-10">
+    <main className="grid w-full max-w-[120rem] gap-x-14 gap-y-12 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:px-8 lg:py-10">
       <div className="grid min-w-0 content-start gap-6">
         <h1 className="text-3xl font-slate">{current ? "Voice of the video" : "Voices"}</h1>
         {children}

@@ -64,7 +64,10 @@ export function ReelFrame({ scene, number, isSelected, onSelect }: ReelFrameProp
       <div className="flex items-center justify-between gap-1 lg:col-span-2">
         <span
           aria-hidden
-          className={cn("text-lg leading-none font-slate", isSelected && "text-primary")}
+          className={cn(
+            "text-lg leading-none font-slate",
+            isSelected ? "text-foreground" : "text-muted-foreground",
+          )}
         >
           {number}
         </span>
@@ -99,7 +102,7 @@ export function ReelFrame({ scene, number, isSelected, onSelect }: ReelFrameProp
           src={image?.state === "done" && image.path ? fileUrl(projectId, image.path) : null}
           className={cn(
             "bg-card ring-1 ring-border",
-            isSelected && "ring-2 ring-primary",
+            isSelected && "ring-3 ring-foreground",
             image?.state === "failed" && "ring-destructive",
           )}
         >

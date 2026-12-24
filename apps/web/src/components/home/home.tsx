@@ -21,7 +21,7 @@ export function Home() {
 
   const isEmpty = projects.data?.length === 0;
   return (
-    <main className="mx-auto grid w-full max-w-[110rem] gap-x-12 gap-y-10 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:px-8 lg:py-10">
+    <main className="grid w-full max-w-[120rem] gap-x-12 gap-y-10 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:px-8 lg:py-10">
       {isEmpty ? (
         <Introduction onCreate={() => setCreating(true)} />
       ) : (

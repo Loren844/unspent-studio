@@ -32,10 +32,6 @@ export class ApiError extends Error {
   get isConflict(): boolean {
     return this.code === "ConflictError";
   }
-
-  get isUnreachable(): boolean {
-    return this.code === "Unreachable";
-  }
 }
 
 export function toApiError(error: unknown): ApiError {
