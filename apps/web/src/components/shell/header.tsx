@@ -57,7 +57,7 @@ function TabLink({ href, label }: Tab) {
       href={href}
       aria-current={isCurrent ? "page" : undefined}
       className={cn(
-        "flex h-10 items-center border-b-2 px-1 font-medium -outline-offset-2 transition-colors lg:h-full",
+        "flex h-10 items-center border-b-2 px-1 pt-0.5 font-medium -outline-offset-2 transition-colors lg:h-full",
         isCurrent
           ? "border-primary text-foreground"
           : "border-transparent text-muted-foreground hover:text-foreground",

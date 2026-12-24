@@ -100,7 +100,8 @@
 @utility font-slate {
   font-stretch: 76%;
   font-weight: 640;
-  letter-spacing: -0.005em;
+  /* Spaces shrink with the letters, a little too much at this width. */
+  word-spacing: 0.08em;
 }
 
 @utility scrollbar-slim {

@@ -2,17 +2,21 @@ import { useId } from "react";
 
 import { cn } from "@/lib/cn";
 
-const CIRCLE = "M62 6C30 0 8 26 6 74 4 122 22 156 48 155 74 154 87 118 85 76 83 34 66 9 36 11";
-const CROSS = ["M14 18C32 50 56 100 77 143", "M77 20C58 56 34 104 12 141"];
+const CIRCLE =
+  "M66 4C46 1 22 1 12 6 3 11 3 30 3 62 2 100 2 138 6 150 10 158 34 158 52 157 70 157 82 156 85 146 88 134 87 96 87 62 87 34 88 14 80 8 72 3 52 4 38 8";
+const CROSS = ["M12 14C31 48 57 104 79 147", "M79 16C59 54 33 106 10 145"];
 
 interface WaxMarkProps {
   shape: "circle" | "cross";
+  /** `fine` keeps the pencil thin on a large frame, so that the picture stays visible. */
+  tip?: "broad" | "fine";
   className?: string;
 }
 
 /** The wax pencil marks of an editor: a circled take is kept, a crossed one is not. */
-export function WaxMark({ shape, className }: WaxMarkProps) {
+export function WaxMark({ shape, tip = "broad", className }: WaxMarkProps) {
   const texture = useId();
+  const isFine = tip === "fine";
   return (
     <svg
       viewBox="0 0 90 160"
@@ -22,12 +26,12 @@ export function WaxMark({ shape, className }: WaxMarkProps) {
       {/* Wax skips over the surface, which leaves a grainy edge. */}
       <filter id={texture} x="-10%" y="-10%" width="120%" height="120%">
         <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="grain" />
-        <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.6" />
+        <feDisplacementMap in="SourceGraphic" in2="grain" scale={isFine ? 0.8 : 1.6} />
       </filter>
       <g
         filter={`url(#${texture})`}
         fill="none"
-        strokeWidth="3.2"
+        strokeWidth={isFine ? 1.5 : 3.2}
         strokeLinecap="round"
         className={shape === "circle" ? "stroke-primary" : "stroke-destructive"}
       >
