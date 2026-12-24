@@ -78,7 +78,7 @@ def _parse(data: bytes, path: Path) -> Project:
         location = ".".join(str(part) for part in first["loc"]) or "file"
         raise InvalidProjectError(
             f"{path.parent.name}/{path.name} is not valid: {location}: {first['msg']}.",
-            hint="Fix that field, or restore the copy in the project's .studio folder.",
+            hint="Fix that field, or copy the latest file of .studio/history over it.",
         ) from error
 
 
@@ -216,9 +216,14 @@ class ProjectStore:
         halfway through a write: the file is then one version behind and has no edit of its own.
         """
         versions = _versions(folder)
-        if not versions or project.revision == versions[-1]:
+        if not versions:
             return project, []
         latest_file = _version_file(folder, versions[-1])
+        if project.revision == versions[-1]:
+            if latest_file.read_bytes() != data:
+                # A later save from the same editor is compared with this one, so undoing works.
+                write_atomic(latest_file, data)
+            return project, []
         latest = _parse(latest_file.read_bytes(), latest_file)
         base_file = _version_file(folder, project.revision)
         if not base_file.is_file():
@@ -226,9 +231,11 @@ class ProjectStore:
             base_file, conflicts = latest_file, ["every text"]
         else:
             conflicts = []
-        if base_file.is_file() and base_file.read_bytes() == data:
-            return latest, []
+        if base_file.read_bytes() == data:
+            return latest, _explain_old_version(folder / PROJECT_FILE, latest_file, project)
         merged = merge_hand_edit(_parse(base_file.read_bytes(), base_file), project, latest)
+        if base_file != latest_file:
+            write_atomic(base_file, data)
         conflicts += merged.conflicts
         if not conflicts:
             return merged.project, []
@@ -256,6 +263,16 @@ class ProjectStore:
         for old in _versions(folder)[:-_KEPT_VERSIONS]:
             _version_file(folder, old).unlink(missing_ok=True)
         return _etag(data)
+
+
+def _explain_old_version(path: Path, latest_file: Path, project: Project) -> list[str]:
+    """An old version put back on purpose is newer on disk than our last write."""
+    if path.stat().st_mtime_ns <= latest_file.stat().st_mtime_ns:
+        return []
+    return [
+        f"{PROJECT_FILE} was replaced by its version {project.revision}, unchanged, so the latest "
+        "one was kept. To go back to the old one, delete its `revision` line and save it again."
+    ]
 
 
 def _version_file(folder: Path, revision: int) -> Path:

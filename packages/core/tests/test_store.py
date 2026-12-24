@@ -90,6 +90,35 @@ def test_a_real_conflict_keeps_the_hand_edit_and_a_backup(
     assert store.load("tide-pools").warnings == []
 
 
+def test_undoing_a_hand_edit_in_the_same_editor_works(
+    store: ProjectStore, finished: LoadedProject
+) -> None:
+    path = finished.root / "project.json"
+    original = path.read_text()
+    edit_file(finished, topic="a bad idea")
+    store.update("tide-pools", lambda p: setattr(p, "title", "Saved by the app"))
+    path.write_text(original)
+    project = store.load("tide-pools").project
+    assert (project.title, project.topic) == ("Saved by the app", "")
+
+
+def test_putting_an_old_version_back_is_explained(
+    store: ProjectStore, finished: LoadedProject
+) -> None:
+    path = finished.root / "project.json"
+    original = path.read_text()
+    store.update("tide-pools", lambda p: setattr(p, "topic", "newer"))
+    path.write_text(original)
+    loaded = store.load("tide-pools")
+    assert loaded.project.topic == "newer"
+    assert "delete its `revision` line" in loaded.warnings[0]
+
+    path.write_text(json.dumps({k: v for k, v in json.loads(original).items() if k != "revision"}))
+    restored = store.load("tide-pools")
+    assert restored.project.topic == ""
+    assert list((finished.root / "conflicts").iterdir())
+
+
 def test_a_hand_edit_saved_during_a_write_is_not_lost(
     store: ProjectStore, finished: LoadedProject
 ) -> None:
