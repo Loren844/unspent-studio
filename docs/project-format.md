@@ -7,7 +7,8 @@ projects/the-city-under-the-tide/
   music/              optional background track
   exports/            finished videos
   jobs/               one file per long-running step
-  conflicts/          versions set aside when a hand edit was merged
+  conflicts/          versions set aside when both sides changed the same text
+  .studio/history/    recent versions of project.json, used to merge hand edits
 ```
 
 The folder is self-contained: copy it to move or back up a project.
@@ -61,7 +62,9 @@ A project has at most 30 scenes. Paths are always relative to the project folder
 
 Change any text or setting and save. Leave `revision`, `fingerprint`, `path` and `state` alone: they are how the studio finds out what to make again.
 
-If the studio saved a newer version while your editor was open, your text wins, the render state comes from the newer version, and that version is kept in `conflicts/`.
+If the studio saved a newer version while your editor was open, the two are merged. When both changed the same text, yours wins and the other version is kept in `conflicts/`.
+
+A typo that makes the file invalid during a render does not end it: the batch waits up to five minutes for you to fix it.
 
 ## Scene length
 

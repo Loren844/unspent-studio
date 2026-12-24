@@ -1,4 +1,5 @@
 import json
+import shutil
 import threading
 from pathlib import Path
 
@@ -54,7 +55,7 @@ def test_a_hand_edit_invalidates_like_any_other_edit(
     assert [s.image.state for s in scenes] == [AssetState.PENDING, AssetState.DONE, AssetState.DONE]
 
 
-def test_an_outdated_hand_edit_keeps_newer_renders_and_a_backup(
+def test_an_outdated_hand_edit_is_merged_with_newer_changes(
     store: ProjectStore, finished: LoadedProject
 ) -> None:
     opened_in_editor = json.loads((finished.root / "project.json").read_text())
@@ -66,12 +67,69 @@ def test_an_outdated_hand_edit_keeps_newer_renders_and_a_backup(
     loaded = store.load("tide-pools")
 
     assert loaded.project.title == "Edited title"
+    assert loaded.project.topic == "saved by the app"
     assert loaded.project.scenes[0].video.state is AssetState.DONE
     assert loaded.project.revision > newer.project.revision
-    assert "older copy" in loaded.warnings[0]
+    assert loaded.warnings == []
+
+
+def test_a_real_conflict_keeps_the_hand_edit_and_a_backup(
+    store: ProjectStore, finished: LoadedProject
+) -> None:
+    opened_in_editor = json.loads((finished.root / "project.json").read_text())
+    opened_in_editor["topic"] = "typed in an editor"
+    store.update("tide-pools", lambda p: setattr(p, "topic", "saved by the app"))
+    (finished.root / "project.json").write_text(json.dumps(opened_in_editor))
+
+    loaded = store.load("tide-pools")
+
+    assert loaded.project.topic == "typed in an editor"
+    assert "Both sides changed topic" in loaded.warnings[0]
     [backup] = (finished.root / "conflicts").iterdir()
     assert json.loads(backup.read_text())["topic"] == "saved by the app"
     assert store.load("tide-pools").warnings == []
+
+
+def test_a_hand_edit_saved_during_a_write_is_not_lost(
+    store: ProjectStore, finished: LoadedProject
+) -> None:
+    saved_by_hand = False
+
+    def change(project: Project) -> None:
+        nonlocal saved_by_hand
+        if not saved_by_hand:
+            saved_by_hand = True
+            edit_file(finished, title="Typed meanwhile")
+        project.topic = "saved by the app"
+
+    project = store.update("tide-pools", change).project
+    assert (project.title, project.topic) == ("Typed meanwhile", "saved by the app")
+
+
+def test_a_crash_halfway_through_a_write_loses_nothing(
+    store: ProjectStore, finished: LoadedProject, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def crash_on_the_project_file(path: Path, data: bytes) -> None:
+        if path.name == "project.json":
+            raise KeyboardInterrupt
+        write_atomic(path, data)
+
+    with monkeypatch.context() as patch:
+        patch.setattr("studio_core.store.write_atomic", crash_on_the_project_file)
+        with pytest.raises(KeyboardInterrupt):
+            store.update("tide-pools", lambda p: setattr(p, "topic", "just approved"))
+
+    loaded = store.load("tide-pools")
+    assert loaded.project.topic == "just approved"
+    assert loaded.warnings == []
+
+
+def test_a_project_copied_without_its_history_still_opens(
+    store: ProjectStore, finished: LoadedProject
+) -> None:
+    shutil.rmtree(finished.root / ".studio")
+    store.update("tide-pools", lambda p: setattr(p, "topic", "moved"))
+    assert store.load("tide-pools").project.topic == "moved"
 
 
 def test_concurrent_updates_are_all_kept(store: ProjectStore, finished: LoadedProject) -> None:

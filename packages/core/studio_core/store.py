@@ -6,7 +6,10 @@ through MCP, and someone with a text editor. The rules:
 * writes are atomic and serialized by a file lock;
 * a user edit presents the etag it was based on, and is refused when the file moved on;
 * a render only updates its own asset, on a fresh copy read under the lock;
-* a hand edit saved from an outdated copy is merged, and the version it replaced is kept.
+* a hand edit saved from an outdated copy is merged with what changed since that copy.
+
+Every version is kept in `.studio/history` before it becomes `project.json`. That is what makes
+the merge possible, and what tells an interrupted write from a hand edit.
 """
 
 import hashlib
@@ -24,13 +27,16 @@ from filelock import FileLock
 from pydantic import ValidationError
 
 from studio_core.errors import ConflictError, InvalidProjectError, NotFoundError, StudioError
+from studio_core.merge import merge_hand_edit
 from studio_core.rules import reconcile
-from studio_core.schema import Project, Scene, utc_now
+from studio_core.schema import Project, utc_now
 
 PROJECT_FILE = "project.json"
 _PRIVATE_DIR = ".studio"
-_LAST_SAVED = "last-saved.json"
+_HISTORY = "history"
+_KEPT_VERSIONS = 200
 _CONFLICTS_DIR = "conflicts"
+_WRITE_ATTEMPTS = 5
 _LOCK_TIMEOUT_SECONDS = 15
 
 
@@ -54,6 +60,10 @@ def write_atomic(path: Path, data: bytes) -> None:
         temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
+
+
+class _ChangedMeanwhileError(Exception):
+    """A text editor saved the file between our read and our write."""
 
 
 def _etag(data: bytes) -> str:
@@ -109,17 +119,16 @@ class ProjectStore:
                 number += 1
         project = build(project_id)
         with self._locked(project_id) as folder:
-            self._write(folder, project)
+            self._write(folder, project, replacing=None)
         return self.load(project_id)
 
     def load(self, project_id: str) -> LoadedProject:
-        with self._locked(project_id) as folder:
-            return self._read(folder)
+        return self._transact(project_id, lambda current: current)
 
     def edit(self, project_id: str, etag: str, change: Callable[[Project], None]) -> LoadedProject:
         """Apply a user edit based on the version identified by `etag`."""
-        with self._locked(project_id) as folder:
-            current = self._read(folder)
+
+        def check_and_change(current: LoadedProject) -> LoadedProject:
             if current.etag != etag:
                 raise ConflictError(
                     f"Project '{project_id}' changed since you opened it. Nothing was saved.",
@@ -127,16 +136,30 @@ class ProjectStore:
                 )
             return self._change(current, change)
 
+        return self._transact(project_id, check_and_change)
+
     def update(self, project_id: str, change: Callable[[Project], None]) -> LoadedProject:
         """Apply a narrow change to whatever the current version is.
 
         Meant for render state and single-field actions, never for a form or a whole storyboard.
+        `change` runs again if someone saves the file by hand at the same moment.
         """
-        with self._locked(project_id) as folder:
-            return self._change(self._read(folder), change)
+        return self._transact(project_id, lambda current: self._change(current, change))
 
     def delete(self, project_id: str) -> None:
         shutil.rmtree(self.folder(project_id))
+
+    def _transact(
+        self, project_id: str, action: Callable[[LoadedProject], LoadedProject]
+    ) -> LoadedProject:
+        """Read, act and write under the lock. Text editors ignore the lock, so check for them."""
+        with self._locked(project_id) as folder:
+            for _ in range(_WRITE_ATTEMPTS):
+                try:
+                    return action(self._read(folder))
+                except _ChangedMeanwhileError:
+                    continue
+        raise StudioError(f"{PROJECT_FILE} keeps changing.", hint="Close other programs using it.")
 
     @contextmanager
     def _locked(self, project_id: str) -> Iterator[Path]:
@@ -161,7 +184,7 @@ class ProjectStore:
         reconcile(current.project, current.root)
         if current.project.model_dump() == before:
             return current
-        etag = self._write(current.root, current.project)
+        etag = self._write(current.root, current.project, replacing=current.etag)
         return LoadedProject(current.project, etag, current.root, current.warnings)
 
     def _read(self, folder: Path) -> LoadedProject:
@@ -176,49 +199,70 @@ class ProjectStore:
                 f"{folder.name}/{PROJECT_FILE} declares the id '{project.id}'.",
                 hint="The id must match the folder name.",
             )
-        warnings = self._absorb_hand_edit(folder, data, project)
         before = project.model_dump()
+        project, warnings = self._merge_outdated_copy(folder, data, project)
         reconcile(project, folder)
         etag = _etag(data)
-        if warnings or project.model_dump() != before:
-            etag = self._write(folder, project)
+        if project.model_dump() != before:
+            etag = self._write(folder, project, replacing=etag)
         return LoadedProject(project, etag, folder, warnings)
 
-    def _absorb_hand_edit(self, folder: Path, data: bytes, project: Project) -> list[str]:
-        """Merge a file that was edited outside the app from an outdated copy."""
-        snapshot = folder / _PRIVATE_DIR / _LAST_SAVED
-        if not snapshot.is_file():
-            return []
-        saved = snapshot.read_bytes()
-        if saved == data:
-            return []
-        last = _parse(saved, snapshot)
-        if project.revision == last.revision:
-            return []
+    def _merge_outdated_copy(
+        self, folder: Path, data: bytes, project: Project
+    ) -> tuple[Project, list[str]]:
+        """Bring a file based on an older version up to date with the latest one.
+
+        That happens when someone saves a copy opened a while ago, and when the studio stopped
+        halfway through a write: the file is then one version behind and has no edit of its own.
+        """
+        versions = _versions(folder)
+        if not versions or project.revision == versions[-1]:
+            return project, []
+        latest_file = _version_file(folder, versions[-1])
+        latest = _parse(latest_file.read_bytes(), latest_file)
+        base_file = _version_file(folder, project.revision)
+        if not base_file.is_file():
+            # The revision number was edited or is too old to be compared with anything.
+            base_file, conflicts = latest_file, ["every text"]
+        else:
+            conflicts = []
+        if base_file.is_file() and base_file.read_bytes() == data:
+            return latest, []
+        merged = merge_hand_edit(_parse(base_file.read_bytes(), base_file), project, latest)
+        conflicts += merged.conflicts
+        if not conflicts:
+            return merged.project, []
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
-        backup = Path(_CONFLICTS_DIR) / f"project-r{last.revision}-{stamp}.json"
-        write_atomic(folder / backup, saved)
-        project.revision = last.revision
-        project.export = last.export
-        for scene in project.scenes:
-            previous = last.scene(scene.id)
-            if previous is not None:
-                _keep_assets(scene, previous)
-        return [
-            f"{PROJECT_FILE} was edited by hand from an older copy. Your text was kept, finished "
-            f"files were carried over, and the version it replaced is in {backup.as_posix()}."
+        backup = Path(_CONFLICTS_DIR) / f"project-r{latest.revision}-{stamp}.json"
+        write_atomic(folder / backup, latest_file.read_bytes())
+        return merged.project, [
+            f"{PROJECT_FILE} was edited by hand from an older copy. Both sides changed "
+            f"{', '.join(conflicts)}: your hand edit was kept, and the other version is in "
+            f"{backup.as_posix()}."
         ]
 
-    def _write(self, folder: Path, project: Project) -> str:
-        project.revision += 1
+    def _write(self, folder: Path, project: Project, *, replacing: str | None) -> str:
+        project.revision = max([project.revision, *_versions(folder)[-1:]]) + 1
         project.updated_at = utc_now()
         data = (project.model_dump_json(indent=2) + "\n").encode()
-        write_atomic(folder / PROJECT_FILE, data)
-        write_atomic(folder / _PRIVATE_DIR / _LAST_SAVED, data)
+        path = folder / PROJECT_FILE
+        version = _version_file(folder, project.revision)
+        write_atomic(version, data)
+        # As late as possible: a text editor does not wait for our lock.
+        if replacing is not None and _etag(path.read_bytes()) != replacing:
+            version.unlink()
+            raise _ChangedMeanwhileError
+        write_atomic(path, data)
+        for old in _versions(folder)[:-_KEPT_VERSIONS]:
+            _version_file(folder, old).unlink(missing_ok=True)
         return _etag(data)
 
 
-def _keep_assets(scene: Scene, previous: Scene) -> None:
-    scene.voice = previous.voice
-    scene.image = previous.image
-    scene.video = previous.video
+def _version_file(folder: Path, revision: int) -> Path:
+    return folder / _PRIVATE_DIR / _HISTORY / f"{revision}.json"
+
+
+def _versions(folder: Path) -> list[int]:
+    """Saved revisions, oldest first."""
+    files = (folder / _PRIVATE_DIR / _HISTORY).glob("*.json")
+    return sorted(int(path.stem) for path in files if path.stem.isdigit())

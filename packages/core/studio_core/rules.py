@@ -89,7 +89,7 @@ def apply_storyboard(project: Project, drafts: Sequence[SceneDraft]) -> None:
     scenes: list[Scene] = []
     for order, draft in enumerate(drafts, start=1):
         previous = known.get(draft.id) if draft.id else None
-        scene_id = draft.id or _next_id(taken)
+        scene_id = draft.id or next_scene_id(taken)
         taken.add(scene_id)
         fields = draft.model_dump(exclude={"id", "seed"})
         if previous is None:
@@ -101,7 +101,7 @@ def apply_storyboard(project: Project, drafts: Sequence[SceneDraft]) -> None:
     project.scenes = scenes
 
 
-def _next_id(taken: set[str]) -> str:
+def next_scene_id(taken: set[str]) -> str:
     number = 1
     while f"s{number}" in taken:
         number += 1
