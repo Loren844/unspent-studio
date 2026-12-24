@@ -5,7 +5,7 @@ Turn the Colab compute units you already pay for into captioned vertical videos.
 [![CI](https://github.com/upoulin/unspent-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/upoulin/unspent-studio/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-If you subscribe to a Google AI plan and feel a small sting every time its compute units go to waste, this is for you. You give it a topic. It gives you a 1080x1920 short with a voice-over and word-by-word captions. Pictures and clips are rendered on a temporary Colab GPU; everything else runs on your computer.
+If you subscribe to a Google AI plan and feel a small sting every time its compute units go to waste, this is for you. You write the scenes, or let your assistant write them from a topic. You get a 1080x1920 short with a voice-over and word-by-word captions. Pictures and clips are rendered on a temporary Colab GPU; everything else runs on your computer.
 
 ## Try it without an account
 
