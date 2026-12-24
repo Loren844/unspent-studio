@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 
 import pytest
-from studio_assembler.assemble import TARGET_LUFS, SceneMedia, assemble
+from studio_assembler.assemble import DISCLOSURE, TARGET_LUFS, SceneMedia, assemble
 from studio_core.media import ffmpeg, probe
 from studio_core.schema import CaptionStyle, Music, VideoFormat
 
@@ -42,7 +42,9 @@ def test_quiet_audio_is_raised_to_the_platform_level(
     )
     assert probe(output).seconds == pytest.approx(1.21 + 1.47, abs=0.05)
     assert loudness(output) == pytest.approx(TARGET_LUFS, abs=1.0)
-    assert b"private" not in output.read_bytes()
+    content = output.read_bytes()
+    assert b"private" not in content
+    assert DISCLOSURE.encode() in content
 
 
 def test_short_music_is_looped_to_the_end(scenes: list[SceneMedia], tmp_path: Path) -> None:

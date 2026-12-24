@@ -18,6 +18,8 @@ FONTS = Path(__file__).parent / "fonts"
 TARGET_LUFS = -14.0
 """The level TikTok, Reels and Shorts normalize to."""
 TRUE_PEAK_DB = -1.5
+DISCLOSURE = "AI-generated video, made with Unspent Studio."
+"""Replaces the clips' own metadata, which contains prompts and node settings."""
 _SAMPLE_RATE = 48_000
 _VOICE_COMPRESSOR = "acompressor=threshold=-26dB:ratio=3:attack=5:release=120"
 """Evens out speech peaks, which would otherwise keep the mix below the target level."""
@@ -178,7 +180,8 @@ def _encode(
                 *("-map", "0:v", "-map", "1:a", *filters),
                 *("-c:v", "libx264", "-preset", "medium", "-crf", "18", "-profile:v", "high"),
                 *("-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k"),
-                *("-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact"),
+                *("-map_metadata", "-1", "-metadata", f"comment={DISCLOSURE}"),
+                *("-fflags", "+bitexact", "-flags:v", "+bitexact"),
                 *("-shortest", "-movflags", "+faststart", str(temporary)),
             ]
         )
