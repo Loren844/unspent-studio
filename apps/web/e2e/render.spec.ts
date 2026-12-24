@@ -1,0 +1,63 @@
+import { expect, test } from "@playwright/test";
+
+import { createProject, step } from "./studio";
+
+test("a render can be cancelled, and continued later", async ({ page, request }) => {
+  const id = await createProject(request, "Cancelled render");
+  await page.goto(`/render/?project=${id}`);
+  await page.getByRole("button", { name: "Record 2 scenes" }).click();
+  await page.getByRole("button", { name: "Render 2 keyframes" }).click();
+
+  const keyframes = step(page, "Render the keyframes");
+  await keyframes.getByRole("button", { name: "Cancel" }).click();
+  await expect(keyframes).toContainText("Cancelled. Finished files were kept.");
+  await expect(page.getByText(/Cancelled\..*Machine stopped\./)).toBeVisible();
+  await expect(keyframes.getByRole("button", { name: /^Render \d keyframe/ })).toBeEnabled();
+});
+
+test("a machine that may still be running is impossible to miss", async ({ page, request }) => {
+  const id = await createProject(request, "Lost machine");
+  const error = "Colab did not confirm that the VM stopped. Check it in a terminal.";
+  await page.route(`**/api/projects/${id}/jobs`, (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "a1",
+          project_id: id,
+          kind: "keyframes",
+          state: "failed",
+          total: 2,
+          completed: 1,
+          progress: 0.5,
+          message: "Failed",
+          error,
+          session: {
+            gpu: "L4",
+            simulated: false,
+            units_used: 0.4,
+            units_per_hour: 2.7,
+            max_units: 3,
+            stopped: false,
+          },
+          started_at: "2026-01-01T10:00:00Z",
+          finished_at: "2026-01-01T10:10:00Z",
+        },
+      ],
+    }),
+  );
+  await page.route("**/api/compute", (route) =>
+    route.fulfill({
+      json: {
+        provider: "colab",
+        simulated: false,
+        account: { connected: true, balance: 40, active_sessions: ["lost (L4)"], problem: null },
+      },
+    }),
+  );
+  await page.goto(`/render/?project=${id}`);
+  const alert = page.getByRole("alert").filter({ hasText: "may still be running" });
+  await expect(alert).toContainText(error);
+  await alert.getByRole("button", { name: "Stop the machine" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Stop the machine" }).click();
+  await expect(page.getByText("No machine is running any more")).toBeVisible();
+});
