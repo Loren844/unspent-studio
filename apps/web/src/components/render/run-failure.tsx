@@ -9,7 +9,9 @@ export function RunFailure({ job }: { job: Job }) {
         tone="problem"
         title="The last run stopped before the end"
         detail={job.error ?? "No reason was given. Look at the terminal where the studio runs."}
-      />
+      >
+        <p>Running the step again only makes what is missing.</p>
+      </Notice>
     );
   }
   if (job.state === "cancelled" || job.state === "interrupted") {

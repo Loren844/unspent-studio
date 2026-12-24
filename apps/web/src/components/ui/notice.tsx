@@ -4,9 +4,9 @@ import { cn } from "@/lib/cn";
 
 interface NoticeProps {
   tone?: "plain" | "problem";
-  title: ReactNode;
+  title: string;
   /** What to do about it. */
-  detail?: ReactNode;
+  detail?: string | null;
   /** Buttons or links. */
   children?: ReactNode;
   className?: string;
@@ -25,10 +25,14 @@ export function Notice({ tone = "plain", title, detail, children, className }: N
       )}
     >
       <div className="grid gap-0.5 wrap-anywhere">
-        <p className={cn("font-medium", isProblem && "text-destructive")}>{title}</p>
-        {detail && <p className="text-muted-foreground">{detail}</p>}
+        <p className={cn("font-medium", isProblem && "text-destructive")}>{withCode(title)}</p>
+        {detail && <p className="text-muted-foreground">{withCode(detail)}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }
+
+/** Messages from the studio put commands between backticks. */
+const withCode = (text: string): ReactNode =>
+  text.split("`").map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part));
