@@ -19,31 +19,55 @@ console = Console(highlight=False)
 _REFRESH_SECONDS = 0.25
 
 
-def _interrupt(signum: int, frame: FrameType | None) -> None:
-    del signum, frame
-    raise KeyboardInterrupt
+class _StopSignals:
+    """Turns the first stop signal into KeyboardInterrupt, and swallows all the next ones.
+
+    A second Ctrl+C must never cut the release of a paid machine short. The signals are not set to
+    SIG_IGN, because child processes would inherit that and then refuse to terminate.
+    """
+
+    def __init__(self) -> None:
+        self.muted = False
+        # A closed terminal or a plain `kill` must stop the machine just like Ctrl+C.
+        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(signum, self._handle)
+
+    def _handle(self, signum: int, frame: FrameType | None) -> None:
+        del signum, frame
+        if not self.muted:
+            self.muted = True
+            raise KeyboardInterrupt
 
 
 @contextmanager
 def open_studio(settings: Settings | None = None) -> Iterator[Studio]:
     """A studio that turns expected errors into messages and always releases its machine."""
-    # A closed terminal or a plain `kill` must stop the machine just like Ctrl+C.
-    signal.signal(signal.SIGTERM, _interrupt)
-    signal.signal(signal.SIGHUP, _interrupt)
+    signals = _StopSignals()
     try:
         studio = build_studio(settings)
         try:
-            yield studio
+            try:
+                yield studio
+            finally:
+                signals.muted = True
         except KeyboardInterrupt:
             console.print("\nStopping. Waiting until the machine is released...")
             raise typer.Exit(130) from None
         finally:
-            studio.close()
+            _close(studio)
     except StudioError as error:
         console.print(f"[red]Error:[/] {error.message}")
         if error.hint:
             console.print(error.hint)
         raise typer.Exit(1) from None
+
+
+def _close(studio: Studio) -> None:
+    unconfirmed = studio.close()
+    if unconfirmed:
+        console.print("[red]MACHINE NOT CONFIRMED STOPPED.[/] Run `unspent stop`.")
+        for job in unconfirmed:
+            console.print(job.error or job.message)
 
 
 def follow(studio: Studio, job: Job) -> Job:

@@ -163,6 +163,13 @@ class JobThread:
         self._on_finish = on_finish
         self._lock = files.lock(job.id)
         self._thread = threading.Thread(target=self._run, name=f"job-{job.id}")
+        # Not `Thread.join`: in Python 3.12, a signal received while joining marks the thread as
+        # finished. Ctrl+C would then exit without waiting for the machine to be released.
+        self._ended = threading.Event()
+
+    @property
+    def job(self) -> Job:
+        return self._context.job
 
     def start(self) -> None:
         self._lock.acquire()
@@ -170,12 +177,11 @@ class JobThread:
         self._thread.start()
 
     def cancel_if_running(self) -> None:
-        if self._thread.is_alive():
+        if not self._ended.is_set():
             self._files.request_cancel(self.job_id)
 
     def join(self, timeout: float | None = None) -> bool:
-        self._thread.join(timeout)
-        return not self._thread.is_alive()
+        return self._ended.wait(timeout)
 
     def _run(self) -> None:
         state, error = JobState.DONE, None
@@ -191,7 +197,7 @@ class JobThread:
                 error = f"Unexpected error: {failure!r}. See the log for details."
         try:
             self._on_finish(self._context.job)
-        except StudioError:
+        except Exception:
             logger.exception("Could not reset the unfinished files of job %s", self.job_id)
         try:
             self._context.replace(
@@ -201,3 +207,4 @@ class JobThread:
         finally:
             # A free lock lets any process close the job if its last state could not be written.
             self._lock.release()
+            self._ended.set()

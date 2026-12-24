@@ -298,13 +298,18 @@ class Studio:
         thread = self._threads.get(job.id)
         return thread is None or thread.join(timeout)
 
-    def close(self) -> None:
-        """Cancel running jobs and wait until their machines are released."""
+    def close(self) -> list[Job]:
+        """Cancel running jobs and wait until their machines are released.
+
+        Returns the jobs whose machine could not be confirmed as stopped.
+        """
         for thread in self._threads.values():
             thread.cancel_if_running()
         for thread in self._threads.values():
             thread.join()
         self._close_engines()
+        jobs = [thread.job for thread in self._threads.values()]
+        return [job for job in jobs if job.session is not None and not job.session.stopped]
 
     def _close_engines(self) -> None:
         for engine in self._engines.values():

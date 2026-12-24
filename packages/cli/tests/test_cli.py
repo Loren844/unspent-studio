@@ -1,5 +1,7 @@
 import json
 import re
+import signal
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -11,11 +13,17 @@ runner = CliRunner()
 
 
 @pytest.fixture(autouse=True)
-def _simulated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _simulated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("UNSPENT_HOME", str(tmp_path))
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("UNSPENT_PROVIDER", "simulated")
     monkeypatch.setenv("COLUMNS", "200")
+    stops = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    handlers = {signum: signal.getsignal(signum) for signum in stops}
+    yield
+    # Commands run inside this process, which must stay interruptible.
+    for signum, handler in handlers.items():
+        signal.signal(signum, handler)
 
 
 def run(*arguments: str, code: int = 0, answers: str = "") -> str:
@@ -51,6 +59,18 @@ def test_nothing_starts_when_the_estimate_is_refused(storyboard: Path) -> None:
     output = run("keyframes", "tide-pools", code=1, answers="n\n")
     assert "1 keyframes on L4" in output
     assert "pending" in run("show", "tide-pools")
+
+
+def test_a_keyframe_is_approved_by_its_exact_picture(storyboard: Path) -> None:
+    run("new", "Tide pools")
+    run("storyboard", "tide-pools", str(storyboard))
+    run("keyframes", "tide-pools", "--yes")
+    assert "Name the exact keyframe" in run("review", "tide-pools", "--approve", "s1", code=1)
+    older = run("review", "tide-pools", "--approve", "s1=0123456789abcdef", code=1)
+    assert "No decision was recorded" in " ".join(older.split())
+    listed = re.search(r"^s1=\w+$", run("review", "tide-pools", "--list"), re.MULTILINE)
+    assert listed
+    assert "Approved 1" in run("review", "tide-pools", "--approve", listed.group())
 
 
 def test_errors_say_what_to_do() -> None:

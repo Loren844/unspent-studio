@@ -280,6 +280,21 @@ def test_a_full_disk_does_not_keep_the_machine_running(
     assert studio.account().active_sessions == ()
 
 
+def test_a_job_that_cannot_clean_up_still_ends(
+    make_studio: MakeStudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studio = make_studio()
+    project_id = add_project(studio)
+
+    def fail(_: Job) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(studio, "_release_assets", fail)
+        assert finish(studio, render(studio, project_id, KEYFRAMES)).state is JobState.DONE
+    assert finish(studio, studio.start_voice(project_id)).state is JobState.DONE
+
+
 def test_a_decision_only_counts_for_the_keyframe_that_was_seen(make_studio: MakeStudio) -> None:
     studio = make_studio()
     project_id = add_project(studio, scenes=1)

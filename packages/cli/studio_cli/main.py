@@ -182,35 +182,40 @@ def keyframes(
 @app.command()
 def review(
     project_id: ProjectId,
-    approve_ids: Annotated[
-        list[str] | None, typer.Option("--approve", help="Scene id, or 'all'.")
+    approve_keys: Annotated[
+        list[str] | None, typer.Option("--approve", help="A keyframe printed by --list.")
     ] = None,
-    reject_ids: Annotated[list[str] | None, typer.Option("--reject", help="Scene id.")] = None,
+    reject_keys: Annotated[
+        list[str] | None, typer.Option("--reject", help="A keyframe printed by --list.")
+    ] = None,
+    show_list: Annotated[bool, typer.Option("--list", help="Only print the keyframes.")] = False,
 ) -> None:
     """Approve or reject keyframes. Only approved ones are turned into clips."""
     with open_studio() as studio:
+        if approve_keys or reject_keys:
+            approved, rejected = (_parse_keyframes(keys) for keys in (approve_keys, reject_keys))
+            studio.review_keyframes(project_id, approved, Review.APPROVED)
+            studio.review_keyframes(project_id, rejected, Review.REJECTED)
+            console.print(f"Approved {len(approved)}, rejected {len(rejected)}.")
+            return
         loaded = studio.store.load(project_id)
         waiting = [
             scene
             for scene in loaded.project.scenes
             if scene.image.state is AssetState.DONE and scene.image.review is Review.PENDING
         ]
-        current = {s.id: s.image.fingerprint or "" for s in loaded.project.scenes}
-        if approve_ids or reject_ids:
-            approved = [s.id for s in waiting] if approve_ids == ["all"] else approve_ids or []
-            for ids, decision in ((approved, Review.APPROVED), (reject_ids or [], Review.REJECTED)):
-                shown = {scene_id: current.get(scene_id, "") for scene_id in ids}
-                studio.review_keyframes(project_id, shown, decision)
-            console.print(f"Approved {len(approved)}, rejected {len(reject_ids or [])}.")
-            return
         if not waiting:
             console.print("No keyframe is waiting for review.")
         for scene in waiting:
+            fingerprint = scene.image.fingerprint or ""
             console.print(f"\nScene {scene.order}: {scene.image_prompt}")
-            console.print(f"{loaded.root / (scene.image.path or '')}")
+            typer.echo(loaded.root / (scene.image.path or ""))
+            if show_list:
+                typer.echo(f"{scene.id}={fingerprint}")
+                continue
             good = typer.confirm("Approve?", default=None)
             decision = Review.APPROVED if good else Review.REJECTED
-            studio.review_keyframes(project_id, {scene.id: current[scene.id]}, decision)
+            studio.review_keyframes(project_id, {scene.id: fingerprint}, decision)
 
 
 @app.command()
@@ -350,3 +355,14 @@ def _export(studio: Studio, project_id: str) -> None:
     loaded = studio.store.load(project_id)
     # Plain output: a path must never be wrapped, so that it can be copied or piped.
     typer.echo(loaded.root / (loaded.project.export.path or ""))
+
+
+def _parse_keyframes(keys: list[str] | None) -> dict[str, str]:
+    """`s1=FINGERPRINT`: names the exact picture, which may have been replaced since."""
+    keyframes = dict(key.partition("=")[::2] for key in keys or [])
+    if not all(keyframes.values()):
+        raise StudioError(
+            "Name the exact keyframe, as in s1=FINGERPRINT.",
+            hint="`unspent review PROJECT --list` prints them.",
+        )
+    return keyframes
