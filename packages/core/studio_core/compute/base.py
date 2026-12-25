@@ -97,6 +97,14 @@ class TaskStatus:
     compute_seconds: float = 0.0
 
 
+class MachineState(StrEnum):
+    """Whether a machine started by this studio is running, whatever else the account runs."""
+
+    NONE = "none"
+    RUNNING = "running"
+    UNCONFIRMED = "unconfirmed"
+
+
 @dataclass(frozen=True, slots=True)
 class Account:
     """What the compute backend knows about the user."""
@@ -104,7 +112,9 @@ class Account:
     connected: bool
     balance: float | None = None
     active_sessions: tuple[str, ...] = field(default_factory=tuple)
+    """Every session of the account, including notebooks opened elsewhere."""
     problem: str | None = None
+    machine: MachineState = MachineState.NONE
 
 
 class ComputeError(StudioError):

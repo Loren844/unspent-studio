@@ -89,7 +89,8 @@ def new(arguments: list[str]) -> None:
     save(state)
     (VM / "content").mkdir(parents=True, exist_ok=True)
     if slow:
-        if state["retry_is_refused"]:
+        # The real tool repeats a request that timed out, unless told not to.
+        if state["retry_is_refused"] and os.environ.get("COLAB_CLI_ASSIGN_RETRIES") != "0":
             fail("[colab] Allocation refused (precondition failed).")
         fail(f"[colab] Allocation request for {gpu} timed out.")
     print("[colab] Session READY.")

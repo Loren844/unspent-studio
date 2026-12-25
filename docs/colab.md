@@ -27,6 +27,10 @@ The studio uses the official `colab` command line tool. Google keeps the credent
 
 These downloads happen on Google's network, not yours, but the VM costs units while they run. Batching all your scenes in one render is cheaper than rendering them one by one.
 
+## Other notebooks
+
+You can keep your own Colab notebooks open: the studio only stops the VM it started, which it recognizes by name. There is one exception. When a request for a GPU times out, Colab may still create the VM, without a name. For the next 10 minutes, the studio stops any new unnamed session with that GPU, so do not open one meanwhile.
+
 ## Cost
 
 Estimates start from reference values and are labeled as such. Google does not publish hourly rates, and they change. After your first session, the studio uses the rate and speeds it measured on your account.

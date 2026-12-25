@@ -22,6 +22,7 @@ from studio_core.compute.base import (
     Gpu,
     GpuUnavailableError,
     InsufficientUnitsError,
+    MachineState,
     Progress,
     SessionLimits,
     SessionState,
@@ -120,12 +121,32 @@ class ColabProvider:
             usage = self._cli.usage()
             sessions = self._cli.sessions()
         except (ComputeError, MissingToolError) as error:
-            return Account(connected=False, problem=str(error))
+            return Account(
+                connected=False, problem=str(error), machine=self._machine_when_offline()
+            )
         return Account(
             connected=True,
             balance=usage.balance,
             active_sessions=tuple(f"{item.name} ({item.hardware})" for item in sessions),
+            machine=self._machine(sessions),
         )
+
+    def _machine_when_offline(self) -> MachineState:
+        exists = self._record is not None or self._record_path.exists()
+        return MachineState.UNCONFIRMED if exists else MachineState.NONE
+
+    def _machine(self, sessions: Sequence[Session]) -> MachineState:
+        """Whether one of these sessions is the studio's, which is not always known."""
+        try:
+            record = self._record or self._read_record()
+        except (OSError, ValueError):
+            return MachineState.UNCONFIRMED
+        if record is None:
+            return MachineState.NONE
+        if _sessions_of(record, sessions):
+            return MachineState.RUNNING
+        is_gone = record.endpoint is not None or _is_settled(record)
+        return MachineState.NONE if is_gone else MachineState.UNCONFIRMED
 
     def estimate(self, tasks: Sequence[Task], gpu: Gpu) -> Estimate:
         return estimates.estimate(tasks, gpu, self._measurements)
@@ -245,7 +266,7 @@ class ColabProvider:
         except UncertainAllocationError:
             raise
         except GpuUnavailableError:
-            # The tool retries by itself, so a refusal can follow a request that did create a VM.
+            # A refusal means that there is no VM. The list confirms it before the record goes.
             if not _sessions_of(record, self._cli.sessions()):
                 self._record = None
                 self._forget_record()
@@ -482,7 +503,10 @@ class ColabProvider:
             raise StopNotConfirmedError(
                 "Colab did not deliver the GPU, nor say whether it created the VM. None is listed "
                 "so far.",
-                hint="Nothing else starts for 10 minutes, in case it appears. Then try again.",
+                hint=(
+                    "Nothing else starts for 10 minutes, in case it appears. Until then, do not "
+                    f"open a notebook with an {record.gpu}: it could be taken for this VM."
+                ),
             )
         raise StopNotConfirmedError(
             f"Could not confirm that the Colab VM '{record.name}' is stopped.",
@@ -545,13 +569,11 @@ def _sessions_of(record: SessionRecord, sessions: Sequence[Session]) -> list[Ses
     """The VM of this record, among those Colab lists."""
     if record.endpoint is not None:
         return [item for item in sessions if record.endpoint == item.endpoint]
+    named = [item for item in sessions if item.name == record.name]
+    if named or _is_settled(record):
+        return named
     # A request that timed out can still produce a VM, which then has no name.
-    return [
-        item
-        for item in sessions
-        if item.name == record.name
-        or (not _is_settled(record) and _may_be_unnamed_vm(record, item))
-    ]
+    return [item for item in sessions if _may_be_unnamed_vm(record, item)]
 
 
 def _may_be_unnamed_vm(record: SessionRecord, session: Session) -> bool:

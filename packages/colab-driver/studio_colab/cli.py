@@ -1,10 +1,11 @@
 """Typed access to the official `colab` command line tool."""
 
+import os
 import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +17,12 @@ _REFUSED_SIGNS = ("Allocation refused", "Backend rejected accelerator")
 _UNCERTAIN_SIGNS = ("Backend returned HTTP 50", "timed out")
 _QUICK_SECONDS = 90
 _ALLOCATE_SECONDS = 420
+_ALLOCATE_ENVIRONMENT = {
+    # The tool repeats a request that timed out. A refusal of the second one would then hide a VM
+    # created by the first. With a single request, a refusal means that there is no VM.
+    "COLAB_CLI_ASSIGN_RETRIES": "0",
+    "COLAB_CLI_REQUEST_TIMEOUT": "300",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,7 +108,11 @@ class ColabCli:
 
     def new(self, name: str, gpu: Gpu) -> None:
         try:
-            self._run(["new", "-s", name, "--gpu", gpu.value], timeout=_ALLOCATE_SECONDS)
+            self._run(
+                ["new", "-s", name, "--gpu", gpu.value],
+                timeout=_ALLOCATE_SECONDS,
+                environment=_ALLOCATE_ENVIRONMENT,
+            )
         except ColabCommandError as error:
             message = f"Colab has no {gpu} for this account right now."
             hint = "Try again later or choose another GPU."
@@ -129,7 +140,12 @@ class ColabCli:
         """Stop a session, given its name or its endpoint."""
         self._run(["stop", "-s", target])
 
-    def _run(self, arguments: Sequence[str], timeout: float = _QUICK_SECONDS) -> str:
+    def _run(
+        self,
+        arguments: Sequence[str],
+        timeout: float = _QUICK_SECONDS,
+        environment: Mapping[str, str] | None = None,
+    ) -> str:
         try:
             result = subprocess.run(
                 [self.program, *arguments],
@@ -137,6 +153,7 @@ class ColabCli:
                 capture_output=True,
                 text=True,
                 timeout=timeout,
+                env={**os.environ, **(environment or {})},
                 check=False,
                 start_new_session=True,
             )

@@ -19,6 +19,7 @@ from studio_core.compute.base import (
     Gpu,
     GpuUnavailableError,
     ImageTask,
+    MachineState,
     Progress,
     SessionLimits,
     SessionState,
@@ -76,8 +77,11 @@ class FakeProvider:
         self._status = SessionStatus(SessionState.STOPPED)
 
     def account(self) -> Account:
-        active = () if self._status.state is SessionState.STOPPED else ("simulated-session",)
-        return Account(connected=True, active_sessions=active)
+        if self._status.state is SessionState.STOPPED:
+            return Account(connected=True)
+        return Account(
+            connected=True, active_sessions=("simulated-session",), machine=MachineState.RUNNING
+        )
 
     def estimate(self, tasks: Sequence[Task], gpu: Gpu) -> Estimate:
         images = sum(isinstance(task, ImageTask) for task in tasks)

@@ -15,6 +15,7 @@ from studio_core.compute.base import (
     GpuUnavailableError,
     ImageTask,
     InsufficientUnitsError,
+    MachineState,
     SessionLimits,
     SessionState,
     StopNotConfirmedError,
@@ -241,6 +242,50 @@ def test_a_refusal_after_a_hidden_success_still_releases_the_vm(
     with pytest.raises(GpuUnavailableError):
         start(provider, Gpu.A100)
     assert colab.state["log"] == ["new A100", "stop m-s-0"]
+
+
+def test_a_vm_hidden_behind_a_refusal_is_released_even_when_listed_late(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    colab.configure(slow_gpus=["A100"], retry_is_refused=True, late_seconds=1)
+    with pytest.raises(GpuUnavailableError):
+        start(provider, Gpu.A100)
+    assert colab.state["log"] == ["new A100", "stop m-s-0"]
+    assert colab.state["sessions"] == []
+
+
+@needs_sshd
+def test_a_notebook_opened_meanwhile_is_never_taken_for_the_vm(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    notebook = {"name": "?", "endpoint": "m-s-browser", "gpu": "L4"}
+    allocate = provider._cli.new
+
+    def open_a_notebook_first(name: str, gpu: Gpu) -> None:
+        colab.configure(sessions=[notebook])
+        allocate(name, gpu)
+
+    monkeypatch.setattr(provider._cli, "new", open_a_notebook_first)
+    start(provider)
+    assert provider.account().machine is MachineState.RUNNING
+    provider.stop()
+    assert colab.state["sessions"] == [notebook]
+    assert provider.account().active_sessions == ("? (L4)",)
+    assert provider.account().machine is MachineState.NONE
+
+
+def test_an_unclear_allocation_is_never_presented_as_nothing_running(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    colab.configure(broken_gpus=["A100"])
+    with pytest.raises(StopNotConfirmedError):
+        start(provider, Gpu.A100)
+    assert provider.account().active_sessions == ()
+    assert provider.account().machine is MachineState.UNCONFIRMED
+    colab.configure(failing_lists=1)
+    assert provider.account().machine is MachineState.UNCONFIRMED
+    monkeypatch.setattr(provider_module, "_ALLOCATION_SETTLES_SECONDS", 0)
+    assert provider.account().machine is MachineState.NONE
 
 
 def test_an_unclear_answer_is_waited_for_only_once(
