@@ -10,8 +10,9 @@ from studio_colab.api import RuntimeApi, load_api
 from studio_colab.cli import ColabCli, Usage
 from studio_core.compute.base import StopNotConfirmedError
 from studio_core.compute.fake import FakeProvider
+from studio_core.fingerprints import voice_fingerprint
 from studio_core.media import ffmpeg
-from studio_core.schema import AssetState
+from studio_core.schema import AssetState, Project, TimedAsset
 from studio_core.store import ProjectStore
 from studio_pipeline.jobs import JobFiles, JobKind, JobState, new_job
 from typer.testing import CliRunner
@@ -183,3 +184,25 @@ def test_the_colab_api_is_only_connected_after_a_yes(
     assert "Balance: 100 units" in run("connect", "my-project", answers="y\n")
     assert len(enabled) == 1
     assert load_api(state) is not None
+
+
+def test_a_scene_too_long_for_a_clip_is_announced_before_its_keyframe(
+    storyboard: Path, tmp_path: Path
+) -> None:
+    run("new", "Tide pools")
+    run("storyboard", "tide-pools", str(storyboard))
+
+    def record(project: Project) -> None:
+        scene = project.scenes[0]
+        scene.voice = TimedAsset(
+            state=AssetState.DONE,
+            path="assets/s1/voice.wav",
+            fingerprint=voice_fingerprint(project, scene),
+            media_seconds=30,
+        )
+
+    recording = tmp_path / "projects" / "tide-pools" / "assets" / "s1" / "voice.wav"
+    recording.parent.mkdir(parents=True)
+    recording.touch()
+    ProjectStore(tmp_path / "projects").update("tide-pools", record)
+    assert "at most. Split it or shorten it" in run("show", "tide-pools").replace("\n", " ")

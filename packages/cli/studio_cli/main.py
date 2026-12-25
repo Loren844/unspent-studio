@@ -25,11 +25,12 @@ from studio_core.schema import (
     CaptionStyle,
     Language,
     PresetId,
+    Project,
     ProjectSettings,
     Review,
     SceneDraft,
 )
-from studio_core.timing import scene_seconds
+from studio_core.timing import is_too_long, longest_scene_seconds, scene_seconds
 from studio_mcp.server import create_server
 from studio_pipeline.demo import DEMO_STORYBOARD, DEMO_TITLE, DEMO_TOPIC
 from studio_pipeline.quotes import RenderKind
@@ -128,6 +129,7 @@ def show(project_id: ProjectId) -> None:
                 scene.video.state.value,
             )
         console.print(table)
+        _warn_about_lengths(loaded.project)
         export = loaded.project.export
         if export.state is AssetState.DONE and export.path:
             console.print(f"Export: {loaded.root / export.path}")
@@ -180,6 +182,18 @@ def voice(project_id: ProjectId) -> None:
     """Record the narration, on this machine."""
     with open_studio() as studio:
         follow(studio, studio.start_voice(project_id))
+        _warn_about_lengths(studio.store.load(project_id).project)
+
+
+def _warn_about_lengths(project: Project) -> None:
+    """Before any picture is paid for: a scene that is too long cannot become a clip."""
+    for scene in project.scenes:
+        if is_too_long(scene):
+            console.print(
+                f"[yellow]Scene {scene.order} lasts {scene_seconds(scene):.1f} s and a clip covers "
+                f"{longest_scene_seconds(scene):.1f} s at most. Split it or shorten it before "
+                "rendering its keyframe.[/]"
+            )
 
 
 @app.command()
