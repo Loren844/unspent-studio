@@ -3,21 +3,28 @@
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from studio_core.schema import SceneDraft
 from studio_pipeline.factory import build_studio
 from studio_pipeline.jobs import JobState
+from studio_pipeline.quotes import RenderKind
 from studio_pipeline.settings import ProviderId, Settings
 from studio_pipeline.studio import Studio
+from websockets.sync.client import connect
+from websockets.typing import Origin
+
+LAUNCH = "from studio_cli.main import app; app()"
 
 
-def unspent(home: Path, *arguments: str) -> subprocess.Popen[str]:
+def unspent(home: Path, *arguments: str, launch: str = LAUNCH) -> subprocess.Popen[str]:
     environment = {
         **os.environ,
         "UNSPENT_HOME": str(home),
@@ -25,9 +32,10 @@ def unspent(home: Path, *arguments: str) -> subprocess.Popen[str]:
         "UNSPENT_PROVIDER": "simulated",
     }
     return subprocess.Popen(
-        [sys.executable, "-c", "from studio_cli.main import app; app()", *arguments],
+        [sys.executable, "-c", launch, *arguments],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT if "ui" in arguments else None,
         text=True,
         env=environment,
     )
@@ -113,8 +121,53 @@ def test_an_interrupted_command_releases_the_machine_first(
     # An impatient second Ctrl+C must not cut the release short.
     process.send_signal(signal.SIGINT)
     output, _ = process.communicate(timeout=20)
-    assert process.returncode == 130, output
+    # Python itself dies of a signal received after its last line, once everything is released.
+    assert process.returncode in (130, -signal.SIGINT), output
     [final] = studio.jobs("tide-pools")
     assert final.state is JobState.CANCELLED
     assert final.session
     assert final.session.stopped
+
+
+@pytest.mark.parametrize("signum", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+def test_the_web_studio_ends_cleanly_with_a_page_open(studio: Studio, signum: int) -> None:
+    port = free_port()
+    # The pages themselves are not needed, and may not be built where these tests run.
+    launch = "import studio_cli.main as m; m.WEB_BUILD = m.Path(); m.app()"
+    process = unspent(studio.settings.home, "ui", "--no-browser", f"--port={port}", launch=launch)
+    address = f"localhost:{port}"
+    wait_for_server(f"http://{address}/api/compute")
+    with connect(f"ws://{address}/api/events", origin=Origin(f"http://{address}")):
+        quote = studio.quote("tide-pools", RenderKind.KEYFRAMES)
+        body = {"kind": "keyframes", "quote_id": quote.id, "gpu": quote.gpu, "max_units": 5}
+        url = f"http://{address}/api/projects/tide-pools/render"
+        assert httpx.post(url, json=body, timeout=20).is_success
+        wait_for_machine(studio)
+        process.send_signal(signum)
+        time.sleep(0.1)
+        process.send_signal(signal.SIGINT)
+        output, _ = process.communicate(timeout=20)
+    assert process.returncode == 0, output
+    assert "Traceback" not in output
+    [final] = studio.jobs("tide-pools")
+    assert final.state is JobState.CANCELLED
+    assert final.session
+    assert final.session.stopped
+
+
+def wait_for_server(url: str) -> None:
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            httpx.get(url)
+        except httpx.TransportError:
+            assert time.monotonic() < deadline
+            time.sleep(0.1)
+        else:
+            return
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return int(probe.getsockname()[1])

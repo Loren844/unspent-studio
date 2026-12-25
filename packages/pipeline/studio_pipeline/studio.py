@@ -5,6 +5,7 @@ import logging
 import shutil
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -91,6 +92,8 @@ class Studio:
         self._poll_seconds = poll_seconds
         self._threads: dict[str, JobThread] = {}
         self._start_lock = threading.Lock()
+        self._stopper = ThreadPoolExecutor(thread_name_prefix="stop")
+        self._stopping: Future[None] | None = None
 
     # Projects
 
@@ -234,7 +237,16 @@ class Studio:
         return make_quote(self.provider, tasks, kind, gpu or default_gpu(tasks))
 
     def stop_compute(self) -> None:
-        """Release a machine left behind by a process that died."""
+        """Release a machine left behind by a process that died.
+
+        It runs in its own thread, so that Ctrl+C cannot cut it short: `close` waits for its end.
+        """
+        stopping = self._stopping = self._stopper.submit(self._stop_provider)
+        wait([stopping])
+        self._stopping = None
+        stopping.result()
+
+    def _stop_provider(self) -> None:
         with self._compute_lock():
             self.provider.stop()
 
@@ -298,18 +310,26 @@ class Studio:
         thread = self._threads.get(job.id)
         return thread is None or thread.join(timeout)
 
-    def close(self) -> list[Job]:
+    def close(self) -> list[str]:
         """Cancel running jobs and wait until their machines are released.
 
-        Returns the jobs whose machine could not be confirmed as stopped.
+        Returns why, for each machine that could not be confirmed as stopped.
         """
         for thread in self._threads.values():
             thread.cancel_if_running()
         for thread in self._threads.values():
-            thread.join()
+            thread.finish()
+        self._stopper.shutdown()
         self._close_engines()
         jobs = [thread.job for thread in self._threads.values()]
-        return [job for job in jobs if job.session is not None and not job.session.stopped]
+        problems = [
+            job.error or job.message
+            for job in jobs
+            if job.session is not None and not job.session.stopped
+        ]
+        # Only set when the caller was interrupted before it could learn how the stop ended.
+        interrupted = self._stopping.exception() if self._stopping else None
+        return [*problems, str(interrupted)] if interrupted else problems
 
     def _close_engines(self) -> None:
         for engine in self._engines.values():

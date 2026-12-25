@@ -66,8 +66,8 @@ def _close(studio: Studio) -> None:
     unconfirmed = studio.close()
     if unconfirmed:
         console.print("[red]MACHINE NOT CONFIRMED STOPPED.[/] Run `unspent stop`.")
-        for job in unconfirmed:
-            console.print(job.error or job.message)
+        for problem in unconfirmed:
+            console.print(problem)
 
 
 def follow(studio: Studio, job: Job) -> Job:

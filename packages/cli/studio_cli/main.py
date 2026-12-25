@@ -2,10 +2,13 @@
 
 import json
 import os
+import signal
 import threading
 import webbrowser
 from dataclasses import replace
 from pathlib import Path
+from socket import socket
+from types import FrameType
 from typing import Annotated
 
 import typer
@@ -306,14 +309,16 @@ def ui(
             opener = threading.Timer(1, webbrowser.open, [url])
             opener.daemon = True
             opener.start()
-        uvicorn.run(
-            create_app(studio),
-            host="127.0.0.1",
-            port=port,
-            log_level="warning",
-            # Open tabs hold a connection. The machine must still be released promptly.
-            timeout_graceful_shutdown=2,
-        )
+        _Server(
+            uvicorn.Config(
+                create_app(studio),
+                host="127.0.0.1",
+                port=port,
+                log_level="warning",
+                # Open tabs hold a connection. The machine must still be released promptly.
+                timeout_graceful_shutdown=2,
+            )
+        ).run()
 
 
 @app.command()
@@ -355,6 +360,18 @@ def _export(studio: Studio, project_id: str) -> None:
     loaded = studio.store.load(project_id)
     # Plain output: a path must never be wrapped, so that it can be copied or piped.
     typer.echo(loaded.root / (loaded.project.export.path or ""))
+
+
+class _Server(uvicorn.Server):
+    """Ends in order however often it is told to. The default drops connections the second time."""
+
+    def run(self, sockets: list[socket] | None = None) -> None:
+        signal.signal(signal.SIGHUP, self.handle_exit)
+        super().run(sockets)
+
+    def handle_exit(self, sig: int, frame: FrameType | None) -> None:
+        del sig, frame
+        self.should_exit = True
 
 
 def _parse_keyframes(keys: list[str] | None) -> dict[str, str]:

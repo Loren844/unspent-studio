@@ -21,6 +21,8 @@ from studio_core.store import write_atomic
 
 logger = logging.getLogger(__name__)
 
+_START_SECONDS = 1.0
+
 
 class JobKind(StrEnum):
     VOICE = "voice"
@@ -173,8 +175,13 @@ class JobThread:
 
     def start(self) -> None:
         self._lock.acquire()
-        self._files.save(self._context.job)
-        self._thread.start()
+        try:
+            self._files.save(self._context.job)
+            self._thread.start()
+        except Exception:
+            self._lock.release()
+            self._ended.set()
+            raise
 
     def cancel_if_running(self) -> None:
         if not self._ended.is_set():
@@ -182,6 +189,12 @@ class JobThread:
 
     def join(self, timeout: float | None = None) -> bool:
         return self._ended.wait(timeout)
+
+    def finish(self) -> None:
+        """Wait for the end of the job, unless Ctrl+C came before it could even start."""
+        while not self._ended.wait(_START_SECONDS):
+            if self._thread.ident is None:
+                return
 
     def _run(self) -> None:
         state, error = JobState.DONE, None
