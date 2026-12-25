@@ -16,6 +16,8 @@ import uvicorn
 from pydantic import TypeAdapter, ValidationError
 from rich.table import Table
 from studio_api.app import WEB_BUILD, create_app
+from studio_colab.api import RuntimeApi, save_project
+from studio_colab.cli import ColabCli
 from studio_core.compute.base import Gpu
 from studio_core.errors import StudioError
 from studio_core.schema import (
@@ -295,6 +297,26 @@ def account() -> None:
         if state.balance is not None:
             console.print(f"Balance: {state.balance:g} units")
         console.print(f"Running: {', '.join(state.active_sessions) or 'nothing'}")
+
+
+@app.command()
+def connect(
+    project: Annotated[str, typer.Argument(help="Id of a Google Cloud project you own.")],
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask for confirmation.")] = False,
+) -> None:
+    """Let the studio ask for GPUs through the Colab API. Needed once."""
+    with open_studio() as studio:
+        console.print(
+            f"This enables the Colab API in the Google Cloud project '{project}' and changes "
+            "nothing else in it. Billing is not touched."
+        )
+        if not yes and not typer.confirm("Continue?"):
+            raise typer.Exit(1)
+        # Reports a missing sign-in with instructions, where the API client would ask for a code.
+        account = ColabCli().usage()
+        RuntimeApi(project).enable()
+        save_project(studio.settings.state, project)
+        console.print(f"Connected. Balance: {account.balance:g} units.")
 
 
 @app.command()

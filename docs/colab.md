@@ -13,6 +13,20 @@ The studio uses the official `colab` command line tool, which keeps your sign-in
 
 A Linux server usually has no keyring. `colab` then warns that it could not save the token, and asks you to sign in again at every command, which the studio cannot do for you. Set up a keyring that works without a desktop session first; the [keyring documentation](https://keyring.readthedocs.io/en/latest/#using-keyring-on-headless-linux-systems) explains how.
 
+## Connect the Colab API
+
+Do this once. It lets the studio get a GPU on its own, and know at once when Colab has none:
+
+```bash
+uv run unspent connect YOUR_PROJECT_ID
+```
+
+`YOUR_PROJECT_ID` is the ID of a Google Cloud project you own, which can differ from its name. The [project list](https://console.cloud.google.com/cloud-resource-manager) shows both. [Create one](https://console.cloud.google.com/projectcreate) if you have none. No billing account is needed. The command enables the Colab API in that project and changes nothing else in it.
+
+Without this step, the studio asks for GPUs the way the `colab` tool does. That often fails, even when the Colab page has GPUs to offer. You can then open the GPU yourself: connect a notebook to it on the [Colab page](https://colab.research.google.com), and add `--open-notebook` to `unspent keyframes` or `unspent videos`. The studio takes that session over and releases it at the end. If a request just failed, wait 10 minutes first: see [Other notebooks](#other-notebooks).
+
+When Colab has no GPU, try again later. Do not retry in a loop: Google may restrict accounts that do.
+
 ## What a session does
 
 1. Checks the balance, then asks for the GPU. If an A100 is refused, it falls back to an L4 with smaller clips, within the limit you approved.
@@ -31,7 +45,7 @@ These downloads happen on Google's network, not yours, but the VM costs units wh
 
 ## Other notebooks
 
-You can keep your own Colab notebooks open: the studio only stops the VM it started, which it recognizes by name. There is one exception. When a request for a GPU times out, Colab may still create the VM, without a name. For the next 10 minutes, the studio stops any new unnamed session with that GPU, so do not open one meanwhile.
+You can keep your own Colab notebooks open: the studio only stops the VM it started, which it recognizes by name. There is one exception, when the Colab API is not connected. If a request for a GPU then times out, Colab may still create the VM, without a name. For the next 10 minutes, the studio stops any new unnamed session with that GPU, so do not open one meanwhile.
 
 ## Cost
 

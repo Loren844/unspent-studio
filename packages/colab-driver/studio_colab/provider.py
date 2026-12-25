@@ -23,6 +23,7 @@ from studio_core.compute.base import (
     GpuUnavailableError,
     InsufficientUnitsError,
     MachineState,
+    NothingToStopError,
     Progress,
     SessionLimits,
     SessionState,
@@ -39,6 +40,7 @@ from studio_core.schema import Model
 from studio_core.store import write_atomic
 
 from studio_colab import estimates
+from studio_colab.api import NotFoundError, RequestRefusedError, RuntimeApi
 from studio_colab.cli import ColabCli, ColabCommandError, Session, UncertainAllocationError
 from studio_colab.remote import Comfy, Watchdog
 from studio_colab.tunnel import Tunnel, ensure_key, free_port
@@ -50,7 +52,11 @@ LEASE_SECONDS = 300
 """How long the VM survives without news from this machine."""
 _SETUP_LEASE_SECONDS = 600
 _RENEW_SECONDS = 30
-_WATCHDOG_START_SECONDS = 90
+_WATCHDOG_START_SECONDS = 240
+"""The kernel of a VM that was just created can take more than a minute to answer."""
+_OPERATION_SECONDS = 60
+_LISTING_CHECKS = 5
+_LISTING_CHECK_SECONDS = 2
 _SETUP_SECONDS = 30 * 60
 _STOP_ATTEMPTS = 5
 _LATE_VM_CHECKS = 13
@@ -76,6 +82,10 @@ class SessionRecord(Model):
     """VMs that were already running, which are not ours to stop."""
     reported: bool = False
     """The user knows about a session that may be this one, and has to decide about it."""
+    is_named: bool = False
+    """Created through the API, which knows the VM by this name."""
+    operation: str | None = None
+    """What the API is doing about it. It ends with a VM or with the reason why there is none."""
     is_shortage: bool = False
     """Colab said that it has no such GPU. A minute without a VM is then enough to believe it."""
     units_per_hour: float
@@ -90,12 +100,14 @@ class ColabProvider:
         state_folder: Path,
         *,
         cli: ColabCli | None = None,
+        find_api: Callable[[], RuntimeApi | None] = lambda: None,
         sleep: Callable[[float], None] = time.sleep,
         ssh_user: str = "root",
         reconnect_seconds: float = 180,
         renew_seconds: float = _RENEW_SECONDS,
     ) -> None:
         self._cli = cli or ColabCli()
+        self._find_api = find_api
         self._sleep = sleep
         self._ssh_user = ssh_user
         self._reconnect_seconds = reconnect_seconds
@@ -151,6 +163,8 @@ class ColabProvider:
             return MachineState.RUNNING
         if record.endpoint is not None:
             return MachineState.NONE
+        if record.is_named:
+            return MachineState.UNCONFIRMED
         is_unclear = not _is_settled(record) or _unidentified(record, sessions)
         return MachineState.UNCONFIRMED if is_unclear else MachineState.NONE
 
@@ -174,6 +188,12 @@ class ColabProvider:
         if leftover is not None and leftover.reported:
             # The user was told about that session, and starts again: it is not the studio's.
             self._forget_record()
+        elif leftover is not None and open_notebook and _may_take_a_notebook(leftover):
+            raise NothingToStopError(
+                "An earlier request for a GPU may still create a VM, which the studio could not "
+                "tell from your notebook.",
+                hint="Disconnect the notebook, wait 10 minutes, then try again.",
+            )
         elif leftover is not None:
             progress("Releasing the machine of an earlier session")
             self._release(leftover)
@@ -184,6 +204,8 @@ class ColabProvider:
         try:
             if open_notebook:
                 self._adopt(gpu, progress)
+            elif (api := self._find_api()) is not None:
+                self._create(api, gpu, progress)
             else:
                 self._allocate(gpu, progress)
             self._start_watchdog(limits, progress)
@@ -289,19 +311,56 @@ class ColabProvider:
             # A refusal means that there is no VM. The list confirms it before the record goes. An
             # unnamed session is not ours here: the user opened a notebook meanwhile.
             if all(item.name != record.name for item in self._cli.sessions()):
-                self._record = None
-                self._forget_record()
+                self._drop_record()
             raise
         created = next(iter(_sessions_of(record, self._cli.sessions())), None)
         if created is None:
             raise ComputeError("Colab reported a new VM, but it is not in the session list.")
         self._save_record(record.model_copy(update={"endpoint": created.endpoint}))
 
+    def _create(self, api: RuntimeApi, gpu: Gpu, progress: Progress) -> None:
+        progress(f"Asking Colab for an {gpu}")
+        record = SessionRecord(
+            name=f"studio-{secrets.token_hex(3)}",
+            gpu=gpu,
+            started_at=time.time(),
+            is_named=True,
+            units_per_hour=estimates.reference_rate(gpu),
+        )
+        self._save_record(record)
+        self._state = SessionState.STARTING
+        try:
+            record = record.model_copy(update={"operation": api.request(record.name, gpu)})
+            self._save_record(record)
+        except RequestRefusedError:
+            self._drop_record()
+            raise
+        try:
+            address = api.wait(str(record.operation), gpu)
+        except GpuUnavailableError:
+            self._drop_record()
+            raise
+        created = self._find_created(address)
+        if created is None:
+            raise ComputeError("Colab reported a new VM, but it is not in the session list.")
+        self._save_record(record.model_copy(update={"endpoint": created.endpoint}))
+        self._cli.adopt(record.name, created)
+
+    def _find_created(self, address: str) -> Session | None:
+        """The list can lag behind the API for a moment."""
+        for _ in range(_LISTING_CHECKS):
+            for item in self._cli.sessions():
+                if item.endpoint in address:
+                    return item
+            self._sleep(_LISTING_CHECK_SECONDS)
+        return None
+
     def _adopt(self, gpu: Gpu, progress: Progress) -> None:
         progress(f"Taking over the {gpu} opened in Colab")
-        found = [item for item in self._cli.sessions() if item.hardware == gpu]
+        # A session with a name was made by the `colab` tool, maybe for something else.
+        found = [s for s in self._cli.sessions() if s.hardware == gpu and s.name == "?"]
         if len(found) != 1:
-            count = f"{len(found)} sessions" if found else "no session"
+            count = f"{len(found)} notebooks" if found else "no notebook"
             raise NotReadyError(
                 f"Colab lists {count} with an {gpu}. Exactly one is needed.",
                 hint=(
@@ -507,8 +566,54 @@ class ColabProvider:
 
     # Release
 
+    def _release_named(self, record: SessionRecord) -> None:
+        """Release a VM whose creation was cut short, once it is certain whether it exists."""
+        api = self._find_api()
+        if api is None:
+            raise StopNotConfirmedError(
+                f"The studio cannot check whether the Colab VM '{record.name}' exists.",
+                hint="Run `unspent connect` with your Google Cloud project, then `unspent stop`.",
+            )
+        again = self._gave_up_on == record.name
+        attempts, late_checks = (1, 1) if again else (_STOP_ATTEMPTS, _LATE_VM_CHECKS)
+        failures = checks = deletions = 0
+        while failures < attempts and checks < late_checks and deletions < _STOP_ATTEMPTS:
+            is_first = failures + checks + deletions == 0
+            try:
+                is_decided = _is_decided(
+                    api, record, _OPERATION_SECONDS if is_first and not again else 0
+                )
+                was_running = api.delete(record.name)
+            except ComputeError as error:
+                logger.warning("Stopping the VM failed: %s", error)
+                failures += 1
+                self._sleep(2**failures)
+                continue
+            if was_running:
+                # Look again: only an answer that it is gone counts.
+                deletions += 1
+                self._sleep(2**deletions)
+            elif is_decided or deletions:
+                return
+            else:
+                checks += 1
+                self._sleep(_LATE_VM_CHECK_SECONDS)
+        self._gave_up_on = record.name
+        if checks >= late_checks:
+            raise StopNotConfirmedError(
+                "The request for a GPU was cut, and Colab may still create the VM.",
+                hint=(
+                    "Nothing else starts for 10 minutes, in case it appears. "
+                    "Run `unspent stop` again then."
+                ),
+            )
+        raise _stop_not_confirmed(record)
+
     def _release(self, record: SessionRecord) -> None:
         """Stop the VM and check that Colab no longer lists it."""
+        if record.is_named and record.endpoint is None:
+            self._release_named(record)
+            return
         failures = checks = 0
         stopped: set[str] = set()
         again = self._gave_up_on == record.name
@@ -557,13 +662,7 @@ class ColabProvider:
                     f"open a notebook with an {record.gpu}: it could be taken for this VM."
                 ),
             )
-        raise StopNotConfirmedError(
-            f"Could not confirm that the Colab VM '{record.name}' is stopped.",
-            hint=(
-                "Run `unspent stop` again in a few minutes, or check with `colab sessions` and "
-                "`colab stop -s NAME`."
-            ),
-        )
+        raise _stop_not_confirmed(record)
 
     def _report_unidentified(self, record: SessionRecord, sessions: Sequence[Session]) -> None:
         """Too late to tell a VM of ours from a notebook the user opened since: let them decide."""
@@ -593,6 +692,11 @@ class ColabProvider:
     def _write_record(self, record: SessionRecord) -> None:
         write_atomic(self._record_path, record.model_dump_json(indent=2).encode())
 
+    def _drop_record(self) -> None:
+        """There is no VM after all."""
+        self._record = None
+        self._forget_record()
+
     def _forget_record(self) -> None:
         self._record_path.unlink(missing_ok=True)
 
@@ -601,6 +705,35 @@ class ColabProvider:
             return SessionRecord.model_validate(json.loads(self._record_path.read_bytes()))
         except FileNotFoundError:
             return None
+
+
+def _stop_not_confirmed(record: SessionRecord) -> StopNotConfirmedError:
+    return StopNotConfirmedError(
+        f"Could not confirm that the Colab VM '{record.name}' is stopped.",
+        hint=(
+            "Run `unspent stop` again in a few minutes, or check with `colab sessions` and "
+            "`colab stop -s`, followed by the name it shows, or by the endpoint if the name is `?`."
+        ),
+    )
+
+
+def _is_decided(api: RuntimeApi, record: SessionRecord, seconds: float) -> bool:
+    """Whether Colab is done creating this VM, or failing to."""
+    if record.operation is not None:
+        try:
+            api.finish(record.operation, seconds)
+        except NotFoundError:
+            return True
+        except ComputeError:
+            logger.info("The creation of the VM could not be followed")
+        else:
+            return True
+    return _is_settled(record)
+
+
+def _may_take_a_notebook(record: SessionRecord) -> bool:
+    """Whether releasing this VM means looking for a session without a name."""
+    return record.endpoint is None and not record.is_named and not _is_settled(record)
 
 
 def _describe(record: SessionRecord, state: SessionState) -> SessionStatus:
@@ -619,7 +752,7 @@ def _sessions_of(record: SessionRecord, sessions: Sequence[Session]) -> list[Ses
     if record.endpoint is not None:
         return [item for item in sessions if record.endpoint == item.endpoint]
     named = [item for item in sessions if item.name == record.name]
-    if named or _is_settled(record):
+    if named or record.is_named or _is_settled(record):
         return named
     # A request that timed out can still produce a VM, which then has no name.
     return [item for item in sessions if _may_be_unnamed_vm(record, item)]

@@ -6,7 +6,7 @@ Start with `uv run unspent doctor`. It checks FFmpeg, SSH, disk space and your C
 Run `uv run unspent stop`. If it still fails, run `uv run colab sessions`, then `uv run colab stop -s NAME`. The VM also releases itself after a few minutes without contact.
 
 **"Colab has no A100 for this account right now"**
-GPUs are not guaranteed, even on a paid plan, and an L4 can be missing too. This costs nothing. Try again later: the wait can be a few minutes or much longer.
+GPUs are not guaranteed, even on a paid plan, and an L4 can be missing too. This costs nothing. Try again later: the wait can be a few minutes or much longer. If you have not run `uv run unspent connect` yet, do it first: [it makes requests more reliable](colab.md#connect-the-colab-api).
 
 **"The work changed since this cost was approved"**
 Someone edited the storyboard after the estimate. Ask for a new one.

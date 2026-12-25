@@ -124,8 +124,8 @@ class ColabCli:
         except ColabCommandError as error:
             message = f"Colab has no {gpu} for this account right now."
             hint = (
-                "Do not retry in a loop: Colab may block the account. The Colab page often has one "
-                "when this tool does not. Connect a notebook to it there, then use --open-notebook."
+                "Run `unspent connect` once to use the Colab API, which is more reliable. Do not "
+                "retry in a loop: Colab may block the account."
             )
             if any(sign in error.message for sign in _REFUSED_SIGNS):
                 raise GpuUnavailableError(message, hint=hint) from error

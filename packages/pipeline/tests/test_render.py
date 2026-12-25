@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from studio_core.compute.base import Gpu, StopNotConfirmedError
+from studio_core.compute.base import Gpu, NothingToStopError, StopNotConfirmedError
 from studio_core.compute.fake import Faults
 from studio_core.errors import ApprovalError, ConflictError, NotReadyError
 from studio_core.media import ffmpeg
@@ -100,6 +100,26 @@ def test_an_unavailable_a100_falls_back_to_an_l4(make_studio: MakeStudio) -> Non
     assert job.state is JobState.DONE
     assert job.session is not None
     assert job.session.gpu is Gpu.L4
+
+
+def test_a_session_refused_before_it_started_stops_nothing(
+    make_studio: MakeStudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studio = make_studio()
+    project_id = add_project(studio, scenes=1)
+    stops = []
+
+    def refuse(*_: object, **__: object) -> None:
+        raise NothingToStopError("An earlier request may still create a VM.")
+
+    monkeypatch.setattr(studio.provider, "start", refuse)
+    monkeypatch.setattr(studio.provider, "stop", lambda: stops.append(1))
+    job = finish(studio, render(studio, project_id, KEYFRAMES))
+    assert job.state is JobState.FAILED
+    assert "earlier request" in (job.error or "")
+    assert job.session is None
+    assert studio.close() == []
+    assert stops == []
 
 
 def test_fallback_can_be_refused(make_studio: MakeStudio) -> None:

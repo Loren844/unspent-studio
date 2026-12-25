@@ -10,7 +10,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Protocol
 
-from studio_core.errors import StudioError
+from studio_core.errors import NotReadyError, StudioError
 from studio_core.models import ImageModel, VideoModel
 
 type Progress = Callable[[str], None]
@@ -135,6 +135,10 @@ class ConnectionLostError(ComputeError):
 
 class LimitReachedError(ComputeError):
     """The session hit its approved time or unit limit."""
+
+
+class NothingToStopError(NotReadyError):
+    """The session was refused before anything was touched, and a stop could hit something else."""
 
 
 class StopNotConfirmedError(ComputeError):

@@ -5,7 +5,7 @@ description = "Compute provider backed by Google Colab virtual machines."
 license = "MIT"
 authors = [{ name = "upoulin" }]
 requires-python = ">=3.12,<3.14"
-dependencies = ["google-colab-cli==0.8.1", "httpx>=0.28", "studio-core"]
+dependencies = ["google-auth>=2", "google-colab-cli==0.8.1", "httpx>=0.28", "requests>=2.32", "studio-core"]
 
 [build-system]
 requires = ["hatchling"]

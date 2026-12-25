@@ -20,11 +20,12 @@ uv run unspent demo
 
 ## Make a real one
 
-You need a Colab balance with compute units. The free tier is not supported.
+You need a Colab balance with compute units, and a Google Cloud project, which costs nothing. The free tier of Colab is not supported. [Colab setup](docs/colab.md) explains both.
 
 ```bash
 pnpm -C apps/web install && pnpm -C apps/web build   # once, needs Node.js and pnpm
 uv run colab sessions                                # signs in to Google
+uv run unspent connect YOUR_GOOGLE_CLOUD_PROJECT     # lets the studio get GPUs on its own
 uv run unspent doctor                                # checks your setup
 uv run unspent ui                                    # opens the studio
 ```

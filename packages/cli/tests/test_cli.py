@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 from studio_cli.main import app
+from studio_colab.api import RuntimeApi, load_api
+from studio_colab.cli import ColabCli, Usage
 from studio_core.compute.base import StopNotConfirmedError
 from studio_core.compute.fake import FakeProvider
 from studio_core.media import ffmpeg
@@ -160,3 +162,24 @@ def test_a_machine_that_may_still_run_is_explained_once(
     output = run("keyframes", "tide-pools", "--yes", code=1)
     assert output.count("No L4 right now. Try again later.") == 1
     assert "stop not confirmed" in output
+
+
+def test_the_colab_api_is_only_connected_after_a_yes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    enabled: list[RuntimeApi] = []
+
+    def enable(api: RuntimeApi) -> None:
+        enabled.append(api)
+
+    monkeypatch.setattr(ColabCli, "usage", lambda _: Usage(100, 0, 0))
+    monkeypatch.setattr(RuntimeApi, "enable", enable)
+    state = tmp_path / "state" / "unspent-studio"
+
+    assert "Billing is not touched" in run("connect", "my-project", code=1, answers="n\n")
+    assert not enabled
+    assert load_api(state) is None
+
+    assert "Balance: 100 units" in run("connect", "my-project", answers="y\n")
+    assert len(enabled) == 1
+    assert load_api(state) is not None

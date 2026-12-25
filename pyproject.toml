@@ -54,7 +54,7 @@ packages = ["studio_api", "studio_core", "studio_pipeline", "studio_voice", "stu
 
 [[tool.mypy.overrides]]
 # The last two only exist in the environment of the voice cloning worker.
-module = ["colab_cli.*", "faster_whisper", "soundfile", "torch", "qwen_tts"]
+module = ["colab_cli.*", "google.*", "faster_whisper", "soundfile", "torch", "qwen_tts"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -16,6 +16,7 @@ from studio_core.compute.base import (
     ImageTask,
     InsufficientUnitsError,
     MachineState,
+    NothingToStopError,
     SessionLimits,
     SessionState,
     StopNotConfirmedError,
@@ -66,6 +67,29 @@ def test_the_gpu_to_take_over_must_be_unmistakable(
         provider.start(Gpu.A100, [IMAGE], LIMITS, lambda _: None, open_notebook=True)
     assert colab.state["sessions"] == sessions
     assert colab.state["log"] == []
+
+
+def test_a_session_made_by_the_colab_tool_is_not_taken_over(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    mine = {"name": "my-work", "endpoint": "m-s-work", "gpu": "A100"}
+    colab.configure(sessions=[mine])
+    with pytest.raises(NotReadyError, match="no notebook"):
+        provider.start(Gpu.A100, [IMAGE], LIMITS, lambda _: None, open_notebook=True)
+    assert colab.state["sessions"] == [mine]
+
+
+def test_a_notebook_opened_after_a_cut_request_is_left_alone(
+    colab: FakeColab, provider: ColabProvider, tmp_path: Path
+) -> None:
+    record = SessionRecord(name="studio-cut", gpu=Gpu.L4, started_at=time.time(), units_per_hour=2)
+    (tmp_path / "state").mkdir(exist_ok=True)
+    (tmp_path / "state" / "colab-session.json").write_text(record.model_dump_json())
+    notebook = {"name": "?", "endpoint": "m-s-notebook", "gpu": "L4"}
+    colab.configure(sessions=[notebook])
+    with pytest.raises(NothingToStopError, match="earlier request"):
+        provider.start(Gpu.L4, [IMAGE], LIMITS, lambda _: None, open_notebook=True)
+    assert colab.state["sessions"] == [notebook]
 
 
 @needs_sshd

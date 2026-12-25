@@ -15,6 +15,7 @@ from studio_core.compute.base import (
     GpuUnavailableError,
     ImageTask,
     LimitReachedError,
+    NothingToStopError,
     SessionLimits,
     Task,
     TaskState,
@@ -69,6 +70,7 @@ class RenderBatch:
         failed: list[str] = []
         completed = skipped = 0
         self._mark_queued(tasks)
+        may_be_running = True
         try:
             self._start(
                 tasks,
@@ -88,8 +90,13 @@ class RenderBatch:
                 completed += rendered
                 skipped += not rendered
                 self._context.report(completed=completed)
+        except NothingToStopError:
+            may_be_running = False
+            self._context.replace(session=None)
+            raise
         finally:
-            self._stop()
+            if may_be_running:
+                self._stop()
         if failed:
             raise StudioError(
                 f"{len(failed)} of {len(tasks)} scenes failed. {' '.join(failed)}",

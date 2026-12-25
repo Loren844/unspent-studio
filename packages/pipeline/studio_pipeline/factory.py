@@ -1,5 +1,6 @@
 """Builds a studio from the environment."""
 
+from studio_colab.api import load_api
 from studio_colab.provider import ColabProvider
 from studio_core.compute.base import ComputeProvider
 from studio_core.compute.fake import FakeProvider
@@ -19,7 +20,7 @@ SIMULATED_TASK_SECONDS = 1.5
 def build_provider(settings: Settings) -> ComputeProvider:
     if settings.provider is ProviderId.SIMULATED:
         return FakeProvider(task_seconds=SIMULATED_TASK_SECONDS)
-    return ColabProvider(settings.state)
+    return ColabProvider(settings.state, find_api=lambda: load_api(settings.state))
 
 
 def build_studio(settings: Settings | None = None) -> Studio:

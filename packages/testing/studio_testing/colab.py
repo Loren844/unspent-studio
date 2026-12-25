@@ -12,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+import requests
+from studio_colab.api import RuntimeApi
 from studio_colab.cli import ColabCli
 from studio_colab.provider import ColabProvider
 
@@ -115,9 +117,106 @@ def comfy_service(colab: FakeColab) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def make_provider(colab: FakeColab, state: Path) -> ColabProvider:
+class FakeRuntimes(requests.Session):
+    """The public Colab API, for the same simulated account."""
+
+    def __init__(self, colab: FakeColab) -> None:
+        super().__init__()
+        self._colab = colab
+        self.outcome: dict[str, Any] = {}
+        """What the operation reports instead of a VM."""
+        self.failures: dict[str, int] = {}
+        """HTTP errors to answer with, by method and path."""
+        self.is_cut = False
+        """The next answer to a creation is lost on its way back."""
+        self.is_late = False
+        """The VM is not there yet when that answer is lost."""
+        self.late: tuple[str, dict[str, str]] | None = None
+        self.pending = 0
+        """How many times the operation is still running when it is looked at."""
+        self.unanswered = 0
+        """How many checks fail while the API is being enabled."""
+        self.names: dict[str, str] = {}
+        self.calls: list[str] = []
+
+    def request(  # type: ignore[override]
+        self, method: str, url: str, **options: Any
+    ) -> requests.Response:
+        path = url.rsplit("/v1beta/", maxsplit=1)[-1].rsplit("/my-project/", maxsplit=1)[-1]
+        self.calls.append(f"{method} {path.split('/')[0]}")
+        assert options["headers"] == {"X-Goog-User-Project": "my-project"}
+        status = self.failures.get(self.calls[-1])
+        if status is not None:
+            return _answer(status)
+        if path == "subscription":
+            self.unanswered -= 1
+            return _answer(403 if self.unanswered >= 0 else 200)
+        if path.startswith("services/"):
+            return _answer(200, {})
+        if method == "POST" and path == "runtimes":
+            wanted = options["params"]["runtimeId"], options["json"]["runtimeSpec"]
+            if self.is_late:
+                self.late = wanted
+            elif not self.outcome:
+                self._create(*wanted)
+            if self.is_cut:
+                raise requests.ConnectionError
+            return _answer(200, {"name": "operations/1"})
+        if path == "operations/1":
+            self.pending -= 1
+            return _answer(200, {} if self.pending >= 0 else {"done": True, **self._result()})
+        return self._named(method, path.removeprefix("runtimes/"))
+
+    def _named(self, method: str, name: str) -> requests.Response:
+        running = {item["endpoint"] for item in self._colab.state["sessions"]}
+        if self.names.get(name) not in running:
+            return _answer(404)
+        if method == "DELETE":
+            left = [s for s in self._colab.state["sessions"] if s["endpoint"] != self.names[name]]
+            self._colab.configure(sessions=left, log=[*self._colab.state["log"], f"delete {name}"])
+        return _answer(200, {})
+
+    def deliver(self) -> None:
+        """The late VM appears."""
+        assert self.late is not None
+        self._create(*self.late)
+
+    def _create(self, name: str, spec: dict[str, str]) -> None:
+        state = self._colab.state
+        gpu, endpoint = spec["accelerator"], f"m-s-api-{len(state['log'])}"
+        self.names[name] = endpoint
+        (self._colab.home / "vm" / "content").mkdir(parents=True, exist_ok=True)
+        self._colab.configure(
+            sessions=[*state["sessions"], {"name": "?", "endpoint": endpoint, "gpu": gpu}],
+            log=[*state["log"], f"create {gpu}"],
+        )
+
+    def _result(self) -> dict[str, Any]:
+        if self.outcome:
+            return self.outcome
+        endpoint = list(self.names.values())[-1]
+        address = f"https://8080-{endpoint}-a.example.test"
+        return {"response": {"connectionInfo": {"url": address}}}
+
+
+def _answer(status: int, content: object = None) -> requests.Response:
+    response = requests.Response()
+    response.status_code = status
+    response._content = json.dumps(content).encode()
+    return response
+
+
+def make_provider(
+    colab: FakeColab, state: Path, runtimes: FakeRuntimes | None = None
+) -> ColabProvider:
+    def find_api() -> RuntimeApi | None:
+        if runtimes is None:
+            return None
+        return RuntimeApi("my-project", lambda: runtimes, sleep=lambda _: None)
+
     return ColabProvider(
         state,
+        find_api=find_api,
         cli=ColabCli(str(colab.home / "colab"), sessions_file=colab.home / "sessions.json"),
         sleep=lambda seconds: time.sleep(min(seconds, 0.2)),
         ssh_user=getpass.getuser(),

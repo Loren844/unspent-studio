@@ -5,6 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
+from studio_colab.api import load_api
 from studio_colab.cli import find_colab
 from studio_core.errors import StudioError
 from studio_core.media import ffmpeg, ffmpeg_filters
@@ -34,6 +35,7 @@ def run_checks(studio: Studio) -> list[Check]:
         _check_disk,
         _check_ssh,
         _check_account,
+        _check_api,
         _check_uv,
     )
     return [check(studio) for check in checks]
@@ -92,6 +94,20 @@ def _check_account(studio: Studio) -> Check:
         )
     running = f", running: {', '.join(account.active_sessions)}" if account.active_sessions else ""
     return Check(name, Status.OK, f"{account.balance:g} units{running}")
+
+
+def _check_api(studio: Studio) -> Check:
+    name = "Colab API"
+    if studio.provider.simulated:
+        return Check(name, Status.OK, "not needed by the simulated provider")
+    if load_api(studio.settings.state) is None:
+        return Check(
+            name,
+            Status.OPTIONAL,
+            "not connected, so GPUs are harder to get",
+            "Run `unspent connect` with the id of a Google Cloud project.",
+        )
+    return Check(name, Status.OK, "a Google Cloud project is set for GPU requests")
 
 
 def _check_uv(_: Studio) -> Check:
