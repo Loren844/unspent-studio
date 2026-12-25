@@ -5,7 +5,7 @@ import logging
 import shutil
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor, wait
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -93,7 +93,8 @@ class Studio:
         self._threads: dict[str, JobThread] = {}
         self._start_lock = threading.Lock()
         self._stopper = ThreadPoolExecutor(thread_name_prefix="stop")
-        self._stopping: Future[None] | None = None
+        self._stop_problem: str | None = None
+        """Why the last stop failed, until another one succeeds or a batch takes over."""
 
     # Projects
 
@@ -241,14 +242,16 @@ class Studio:
 
         It runs in its own thread, so that Ctrl+C cannot cut it short: `close` waits for its end.
         """
-        stopping = self._stopping = self._stopper.submit(self._stop_provider)
-        wait([stopping])
-        self._stopping = None
-        stopping.result()
+        self._stopper.submit(self._stop_provider).result()
 
     def _stop_provider(self) -> None:
         with self._compute_lock():
-            self.provider.stop()
+            try:
+                self.provider.stop()
+            except Exception as error:
+                self._stop_problem = str(error)
+                raise
+            self._stop_problem = None
 
     # Jobs
 
@@ -270,6 +273,7 @@ class Studio:
 
         def work(context: JobContext) -> str:
             with self._compute_lock():
+                self._stop_problem = None
                 batch = RenderBatch(
                     self.store, self.provider, context, poll_seconds=self._poll_seconds
                 )
@@ -327,9 +331,7 @@ class Studio:
             for job in jobs
             if job.session is not None and not job.session.stopped
         ]
-        # Only set when the caller was interrupted before it could learn how the stop ended.
-        interrupted = self._stopping.exception() if self._stopping else None
-        return [*problems, str(interrupted)] if interrupted else problems
+        return [*problems, self._stop_problem] if self._stop_problem else problems
 
     def _close_engines(self) -> None:
         for engine in self._engines.values():
@@ -360,7 +362,9 @@ class Studio:
         return JobFiles(self.store.folder(project_id))
 
     def _close_if_orphaned(self, files: JobFiles, job: Job) -> Job:
-        if job.state is not JobState.RUNNING or job.id in self._threads:
+        thread = self._threads.get(job.id)
+        # A job of this process that has ended but still claims to run could not write its file.
+        if job.state is not JobState.RUNNING or (thread is not None and not thread.join(0)):
             return job
         lock = files.lock(job.id)
         try:

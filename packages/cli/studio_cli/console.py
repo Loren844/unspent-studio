@@ -54,7 +54,9 @@ def open_studio(settings: Settings | None = None) -> Iterator[Studio]:
             console.print("\nStopping. Waiting until the machine is released...")
             raise typer.Exit(130) from None
         finally:
-            _close(studio)
+            is_stopped = _close(studio)
+        if not is_stopped:
+            raise typer.Exit(1)
     except StudioError as error:
         console.print(f"[red]Error:[/] {error.message}")
         if error.hint:
@@ -62,12 +64,14 @@ def open_studio(settings: Settings | None = None) -> Iterator[Studio]:
         raise typer.Exit(1) from None
 
 
-def _close(studio: Studio) -> None:
+def _close(studio: Studio) -> bool:
+    """False when a machine may still be running, once the user was told."""
     unconfirmed = studio.close()
     if unconfirmed:
         console.print("[red]MACHINE NOT CONFIRMED STOPPED.[/] Run `unspent stop`.")
         for problem in unconfirmed:
             console.print(problem)
+    return not unconfirmed
 
 
 def follow(studio: Studio, job: Job) -> Job:
