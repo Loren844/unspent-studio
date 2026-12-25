@@ -50,7 +50,13 @@ test("a machine that may still be running is impossible to miss", async ({ page,
       json: {
         provider: "colab",
         simulated: false,
-        account: { connected: true, balance: 40, active_sessions: ["lost (L4)"], problem: null },
+        account: {
+          connected: true,
+          balance: 40,
+          active_sessions: ["lost (L4)"],
+          problem: null,
+          machine: "running",
+        },
       },
     }),
   );
@@ -59,5 +65,27 @@ test("a machine that may still be running is impossible to miss", async ({ page,
   await expect(alert).toContainText(error);
   await alert.getByRole("button", { name: "Stop the machine" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Stop the machine" }).click();
-  await expect(page.getByText("No machine is running any more")).toBeVisible();
+  await expect(page.getByText("The machine is gone")).toBeVisible();
+});
+
+test("a notebook opened elsewhere is not offered to be stopped", async ({ page }) => {
+  const account = {
+    connected: true,
+    balance: 40,
+    active_sessions: ["? (L4)"],
+    problem: null,
+    machine: "none",
+  };
+  await page.route("**/api/compute", (route) =>
+    route.fulfill({ json: { provider: "colab", simulated: false, account } }),
+  );
+  await page.goto("/");
+  await expect(page.getByText("Your account runs a session opened elsewhere")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop the machine" })).toBeHidden();
+
+  // An empty list proves nothing while Colab has not answered clearly.
+  Object.assign(account, { active_sessions: [], machine: "unconfirmed" });
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByText("A machine may be starting or still running")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop the machine" })).toBeVisible();
 });

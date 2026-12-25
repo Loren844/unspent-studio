@@ -16,7 +16,7 @@ export function StopMachine() {
         </Button>
       }
       title="Stop the machine?"
-      description="It stops using units. Files already downloaded are kept. To stop a render in progress, cancel it on its Render page instead."
+      description="The machine of this studio stops using units. Sessions you opened elsewhere are left alone, and files already downloaded are kept. To stop a render in progress, cancel it on its Render page instead."
       action="Stop the machine"
       onConfirm={async () => compute.replace(await api.stopCompute())}
     />

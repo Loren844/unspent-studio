@@ -202,7 +202,10 @@ export interface Compute {
   account: {
     connected: boolean;
     balance: number | null;
+    /** Every session of the account, including notebooks opened elsewhere. */
     active_sessions: string[];
+    /** Whether one of them was started by this studio, which Colab does not always tell. */
+    machine: "none" | "running" | "unconfirmed";
     problem: string | null;
   };
 }

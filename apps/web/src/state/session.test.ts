@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { makeProject, makeScene, makeView } from "@/lib/testing";
+import { makeJob, makeProject, makeScene, makeView } from "@/lib/testing";
 import type { Draft } from "@/lib/draft";
 import { openSession, reduceSession, type Session } from "@/state/session";
 
@@ -56,4 +56,13 @@ test("unsaved text found after a reload is compared with the current version", (
   const session = openSession(version(2, "Theirs"), [], unsaved);
   expect(narration(session)).toBe("Mine");
   expect(session.conflicts).toHaveLength(1);
+});
+
+test("a slow list of jobs does not bring a finished one back to life", () => {
+  const done = reduceSession(open(), { type: "job", job: makeJob({ state: "done" }) });
+  const listed = reduceSession(done, { type: "jobs", jobs: [makeJob(), makeJob({ id: "b2" })] });
+  expect(listed.jobs.map(({ id, state }) => `${id} ${state}`).sort()).toEqual([
+    "a1 done",
+    "b2 running",
+  ]);
 });

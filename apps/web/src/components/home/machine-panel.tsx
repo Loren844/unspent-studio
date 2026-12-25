@@ -40,7 +40,7 @@ function Account({ compute }: { compute: Compute }) {
           Images and clips are placeholders. Nothing is spent and no Google account is used.
           Narration, captions and editing are real.
         </p>
-        <RunningMachines sessions={account.active_sessions} />
+        <RunningMachines account={account} />
         <p className="text-sm text-muted-foreground">
           To render for real, restart <code>unspent ui</code> without{" "}
           <code>UNSPENT_PROVIDER=simulated</code>. You need a paid Google plan that includes Colab
@@ -49,7 +49,14 @@ function Account({ compute }: { compute: Compute }) {
       </>
     );
   }
-  if (!account.connected) return <NotConnected problem={account.problem} />;
+  if (!account.connected) {
+    return (
+      <>
+        <NotConnected problem={account.problem} />
+        {account.machine === "unconfirmed" && <UnconfirmedMachine />}
+      </>
+    );
+  }
   return (
     <>
       {account.balance === null ? (
@@ -61,7 +68,7 @@ function Account({ compute }: { compute: Compute }) {
         Compute units of your paid Google plan. Images and clips use them; narration and editing run
         on this computer and do not.
       </p>
-      <RunningMachines sessions={account.active_sessions} />
+      <RunningMachines account={account} />
     </>
   );
 }
@@ -75,19 +82,42 @@ function Headline({ value, unit }: { value: string; unit?: string }) {
   );
 }
 
-function RunningMachines({ sessions }: { sessions: string[] }) {
+function UnconfirmedMachine() {
+  return (
+    <Notice
+      tone="problem"
+      title="A machine may be starting or still running"
+      detail="Colab has not said yet whether it created one for this studio. Check again in a few minutes."
+    >
+      <StopMachine />
+    </Notice>
+  );
+}
+
+function RunningMachines({ account }: { account: Compute["account"] }) {
+  const { active_sessions: sessions, machine } = account;
+  if (machine === "unconfirmed") {
+    return <UnconfirmedMachine />;
+  }
   if (sessions.length === 0) return <p>No machine is running.</p>;
+  const isOurs = machine === "running";
   return (
     <div className="grid gap-3 rounded-md border border-primary/60 px-4 py-3">
       <p className="font-medium text-primary">
-        {sessions.length === 1 ? "A machine is running" : "Machines are running"}
+        {isOurs ? "A machine is running" : "Your account runs a session opened elsewhere"}
       </p>
       <ul className="wrap-anywhere">
         {sessions.map((session) => (
           <li key={session}>{session}</li>
         ))}
       </ul>
-      <StopMachine />
+      {isOurs ? (
+        <StopMachine />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          It may use units too. This studio did not start it, so close it in Colab.
+        </p>
+      )}
     </div>
   );
 }

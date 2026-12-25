@@ -17,11 +17,11 @@ export function UnstoppedMachine() {
   if (!latest || isRunning(latest) || latest.session?.stopped !== false) return null;
 
   const account = compute.loading ? null : compute.data?.account;
-  if (account?.connected && account.active_sessions.length === 0) {
+  if (account?.connected && account.machine === "none") {
     return (
       <Notice
-        title="No machine is running any more"
-        detail="The last render could not confirm that its machine stopped, but none is listed now."
+        title="The machine is gone"
+        detail="The last render could not confirm that its machine stopped, but Colab no longer lists it."
       />
     );
   }

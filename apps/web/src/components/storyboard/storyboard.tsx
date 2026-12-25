@@ -22,6 +22,7 @@ export function Storyboard() {
   const { draft, view, edit, save } = useProject();
   const linkedScene = useSearchParams().get("scene");
   const [selectedId, setSelectedId] = useState(linkedScene);
+  const [isReviewing, setIsReviewing] = useState(false);
   const { scenes } = draft;
   const selected = scenes.find(({ id }) => id === selectedId) ?? scenes[0];
 
@@ -36,16 +37,26 @@ export function Storyboard() {
     return () => window.removeEventListener("keydown", saveOnShortcut);
   }, [save]);
 
+  function select(id: string | null) {
+    setSelectedId(id);
+    setIsReviewing(false);
+  }
+
+  function goOnReviewing(nextId: string) {
+    setSelectedId(nextId);
+    setIsReviewing(true);
+  }
+
   function addScene() {
     const scene = newScene(scenes.at(-1)?.video_model ?? "wan2.2-i2v-14b");
     edit((current) => ({ ...current, scenes: [...current.scenes, scene] }));
-    setSelectedId(scene.id);
+    select(scene.id);
   }
 
   function removeScene(id: string) {
     const index = scenes.findIndex((scene) => scene.id === id);
     const neighbour = scenes[index + 1] ?? scenes[index - 1];
-    setSelectedId(neighbour?.id ?? null);
+    select(neighbour?.id ?? null);
     edit((current) => ({
       ...current,
       scenes: current.scenes.filter((scene) => scene.id !== id),
@@ -67,7 +78,8 @@ export function Storyboard() {
               <Monitor
                 key={`monitor-${selected.id}`}
                 sceneId={selected.id}
-                onSelect={setSelectedId}
+                isReviewing={isReviewing}
+                onDecided={goOnReviewing}
               />
               <SceneInspector
                 key={selected.id}
@@ -85,7 +97,7 @@ export function Storyboard() {
           {scenes.length > 0 && (
             <Reel
               selectedId={selected?.id ?? null}
-              onSelect={setSelectedId}
+              onSelect={select}
               onAdd={scenes.length < MAX_SCENES ? addScene : null}
             />
           )}

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { encodeWav } from "../src/lib/wav";
-import { createProject, readProject, sceneButton, savedMessage } from "./studio";
+import { createProject, readProject, renderKeyframes, sceneButton, savedMessage } from "./studio";
 
 test("text changed in two places is never lost", async ({ page, request }) => {
   const id = await createProject(request, "Two writers");
@@ -59,6 +59,47 @@ test("a keyframe rendered again since it was shown is not approved", async ({ pa
   await page.goto(`/storyboard/?project=${id}`);
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(page.getByRole("alert").first()).toContainText("nothing was recorded");
+});
+
+test("a double click decides about one picture only", async ({ page, request }) => {
+  const id = await createProject(request, "Double click");
+  await renderKeyframes(request, id);
+  await page.goto(`/storyboard/?project=${id}`);
+  const reviews = async () =>
+    (await readProject(request, id)).project.scenes.map(({ image }) => image.review);
+
+  await page
+    .getByRole("button", { name: "Approve", exact: true })
+    .click({ clickCount: 2, delay: 60 });
+  await expect(page.getByRole("img", { name: "Keyframe of scene 2" })).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(await reviews()).toEqual(["approved", "pending"]);
+});
+
+test("pictures are reviewed one after the other from the keyboard", async ({ page, request }) => {
+  const id = await createProject(request, "Keyboard review");
+  await renderKeyframes(request, id);
+  await page.goto(`/storyboard/?project=${id}`);
+  const approve = page.getByRole("button", { name: "Approve", exact: true });
+  await expect(approve).toBeEnabled();
+  await approve.press("Enter");
+  await expect(page.getByRole("img", { name: "Keyframe of scene 2" })).toBeVisible();
+  await expect(approve).toBeFocused();
+  await expect(approve).toBeEnabled();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Approved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Your decision" })).toBeFocused();
+});
+
+test("approving everything first shows everything", async ({ page, request }) => {
+  const id = await createProject(request, "All at once");
+  await renderKeyframes(request, id);
+  await page.goto(`/storyboard/?project=${id}`);
+  await page.getByRole("button", { name: "Approve all 2 waiting" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("img")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Approve 2 keyframes" }).click();
+  await expect(page.getByText("Approved", { exact: true })).toBeVisible();
 });
 
 test("scenes are moved with the mouse and with the keyboard", async ({ page, request }) => {

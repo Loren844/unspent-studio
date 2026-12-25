@@ -15,11 +15,12 @@ import { useProject } from "@/state/project";
 
 interface MonitorProps {
   sceneId: string;
-  onSelect: (sceneId: string) => void;
+  isReviewing: boolean;
+  onDecided: (nextId: string) => void;
 }
 
 /** The selected scene at full size: its keyframe, or its clip once there is one. */
-export function Monitor({ sceneId, onSelect }: MonitorProps) {
+export function Monitor({ sceneId, isReviewing, onDecided }: MonitorProps) {
   const { id, view } = useProject();
   const { scene } = useSavedScene(sceneId);
   const clip = scene?.video.state === "done" ? scene.video.path : null;
@@ -69,7 +70,9 @@ export function Monitor({ sceneId, onSelect }: MonitorProps) {
             </ViewButton>
           </div>
         )}
-        {scene && picture && <KeyframeReview scene={scene} onSelect={onSelect} />}
+        {scene && picture && (
+          <KeyframeReview scene={scene} continues={isReviewing} onDecided={onDecided} />
+        )}
       </div>
     </section>
   );

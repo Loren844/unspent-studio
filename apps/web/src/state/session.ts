@@ -86,7 +86,8 @@ export function reduceSession(session: Session, action: SessionAction): Session 
       };
     }
     case "jobs":
-      return { ...session, jobs: action.jobs };
+      // The list may have been asked for before events that arrived since.
+      return { ...session, jobs: action.jobs.reduce(mergeJob, session.jobs) };
     case "job":
       return { ...session, jobs: mergeJob(session.jobs, action.job) };
   }

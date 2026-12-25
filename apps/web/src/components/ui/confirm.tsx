@@ -13,12 +13,21 @@ interface ConfirmProps {
   title: string;
   description: ReactNode;
   action: string;
+  /** Most questions are asked before something is lost. */
+  tone?: "destructive" | "default";
   /** The dialog stays open, with the reason, when this fails. */
   onConfirm: () => Promise<void>;
 }
 
 /** Asks before something that cannot be undone. */
-export function Confirm({ trigger, title, description, action, onConfirm }: ConfirmProps) {
+export function Confirm({
+  trigger,
+  title,
+  description,
+  action,
+  tone = "destructive",
+  onConfirm,
+}: ConfirmProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -52,8 +61,8 @@ export function Confirm({ trigger, title, description, action, onConfirm }: Conf
             <AlertDialog.Title className="text-2xl leading-tight font-slate">
               {title}
             </AlertDialog.Title>
-            <AlertDialog.Description className="text-muted-foreground">
-              {description}
+            <AlertDialog.Description asChild>
+              <div className="text-muted-foreground">{description}</div>
             </AlertDialog.Description>
           </div>
           {error && <Notice tone="problem" title={error.message} detail={error.hint} />}
@@ -61,7 +70,7 @@ export function Confirm({ trigger, title, description, action, onConfirm }: Conf
             <AlertDialog.Cancel asChild>
               <Button variant="secondary">Keep it as it is</Button>
             </AlertDialog.Cancel>
-            <Button variant="destructive" disabled={busy} onClick={() => void confirm()}>
+            <Button variant={tone} disabled={busy} onClick={() => void confirm()}>
               {action}
             </Button>
           </div>

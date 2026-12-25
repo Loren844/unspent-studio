@@ -1,6 +1,6 @@
-import type { APIRequestContext, Locator, Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
-import type { ProjectView } from "../src/lib/api-types";
+import type { Job, ProjectView, Quote } from "../src/lib/api-types";
 
 const SCENES = [
   { narration: "The tide goes out.", image_prompt: "A pool at dawn", motion_prompt: "Slow glide" },
@@ -18,6 +18,21 @@ export async function createProject(request: APIRequestContext, title: string): 
 export async function readProject(request: APIRequestContext, id: string): Promise<ProjectView> {
   const response = await request.get(`/api/projects/${id}`);
   return (await response.json()) as ProjectView;
+}
+
+/** Renders every keyframe without the interface, and leaves them waiting for a decision. */
+export async function renderKeyframes(request: APIRequestContext, id: string): Promise<void> {
+  const quoted = await request.post(`/api/projects/${id}/quote`, { data: { kind: "keyframes" } });
+  const quote = (await quoted.json()) as Quote;
+  await request.post(`/api/projects/${id}/render`, {
+    data: { kind: "keyframes", quote_id: quote.id, gpu: quote.gpu, max_units: 5 },
+  });
+  await expect
+    .poll(async () => {
+      const [job] = (await (await request.get(`/api/projects/${id}/jobs`)).json()) as Job[];
+      return job?.state;
+    })
+    .toBe("done");
 }
 
 /** A step of the Render page, by its title. */
