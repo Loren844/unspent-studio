@@ -190,7 +190,7 @@ def _warn_about_lengths(project: Project) -> None:
     for scene in project.scenes:
         if is_too_long(scene):
             console.print(
-                f"[yellow]Scene {scene.order} lasts {scene_seconds(scene):.1f} s and a clip covers "
+                f"[yellow]Scene {scene.order} is too long for one clip, which covers "
                 f"{longest_scene_seconds(scene):.1f} s at most. Split it or shorten it before "
                 "rendering its keyframe.[/]"
             )

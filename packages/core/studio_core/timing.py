@@ -5,6 +5,7 @@ longer. When a model cannot render that long, the clip is slowed down slightly. 
 `MAX_STRETCH` the slowdown becomes visible, so the scene has to be split instead.
 """
 
+import math
 from dataclasses import dataclass
 
 from studio_core.errors import NotReadyError
@@ -57,8 +58,9 @@ def plan_clip(scene: Scene) -> ClipPlan:
         )
     spec = VIDEO_MODELS[scene.video_model]
     if is_too_long(scene):
+        excess = math.ceil((seconds - longest_scene_seconds(scene)) * 10) / 10
         raise NotReadyError(
-            f"Scene {scene.order} lasts {seconds:.1f} s, but {spec.label} covers "
+            f"Scene {scene.order} is {excess:.1f} s too long: {spec.label} covers "
             f"{longest_scene_seconds(scene):.1f} s at most.",
             hint="Split the scene in two or shorten it.",
         )

@@ -205,4 +205,4 @@ def test_a_scene_too_long_for_a_clip_is_announced_before_its_keyframe(
     recording.parent.mkdir(parents=True)
     recording.touch()
     ProjectStore(tmp_path / "projects").update("tide-pools", record)
-    assert "at most. Split it or shorten it" in run("show", "tide-pools").replace("\n", " ")
+    assert "Scene 1 is too long" in run("show", "tide-pools")
