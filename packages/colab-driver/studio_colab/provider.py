@@ -53,7 +53,7 @@ _RENEW_SECONDS = 30
 _WATCHDOG_START_SECONDS = 90
 _SETUP_SECONDS = 30 * 60
 _STOP_ATTEMPTS = 5
-_LATE_VM_CHECKS = 12
+_LATE_VM_CHECKS = 13
 _LATE_VM_CHECK_SECONDS = 5
 _ALLOCATION_SETTLES_SECONDS = 600
 _CELL_EXIT_SECONDS = 5.0
@@ -76,6 +76,8 @@ class SessionRecord(Model):
     """VMs that were already running, which are not ours to stop."""
     reported: bool = False
     """The user knows about a session that may be this one, and has to decide about it."""
+    is_shortage: bool = False
+    """Colab said that it has no such GPU. A minute without a VM is then enough to believe it."""
     units_per_hour: float
 
 
@@ -270,7 +272,9 @@ class ColabProvider:
         self._state = SessionState.STARTING
         try:
             self._cli.new(record.name, gpu)
-        except UncertainAllocationError:
+        except UncertainAllocationError as error:
+            self._save_record(record.model_copy(update={"is_shortage": error.is_shortage}))
+            progress(f"No {gpu} so far. Do not open a notebook with one for a minute")
             raise
         except GpuUnavailableError:
             # A refusal means that there is no VM. The list confirms it before the record goes. An
@@ -506,6 +510,8 @@ class ColabProvider:
             # Colab never said whether it created this VM. It can still appear in the list.
             checks += 1
             self._sleep(_LATE_VM_CHECK_SECONDS)
+        if record.is_shortage and checks >= late_checks:
+            return
         self._gave_up_on = record.name
         if record.endpoint is None and not failures:
             raise StopNotConfirmedError(

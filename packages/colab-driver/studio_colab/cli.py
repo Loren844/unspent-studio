@@ -14,6 +14,7 @@ from studio_core.errors import MissingToolError
 
 _SESSION_LINE = re.compile(r"^\[(?P<name>[^\]]+)\] (?P<endpoint>\S+) \| Hardware: (?P<gpu>\S+)")
 _REFUSED_SIGNS = ("Allocation refused", "Backend rejected accelerator")
+_NO_CAPACITY_SIGN = "Backend returned HTTP 503"
 _UNCERTAIN_SIGNS = ("Backend returned HTTP 50", "timed out")
 _QUICK_SECONDS = 90
 _ALLOCATE_SECONDS = 420
@@ -50,6 +51,11 @@ class NotSignedInError(ColabCommandError):
 
 class UncertainAllocationError(GpuUnavailableError):
     """Colab did not deliver the GPU, but may still have created the VM."""
+
+    def __init__(self, message: str, *, hint: str = "", is_shortage: bool = False) -> None:
+        super().__init__(message, hint=hint)
+        self.is_shortage = is_shortage
+        """Colab said that it has none, rather than not answering in time."""
 
 
 def find_colab() -> str:
@@ -119,7 +125,10 @@ class ColabCli:
             if any(sign in error.message for sign in _REFUSED_SIGNS):
                 raise GpuUnavailableError(message, hint=hint) from error
             if any(sign in error.message for sign in _UNCERTAIN_SIGNS):
-                raise UncertainAllocationError(message, hint=hint) from error
+                is_shortage = _NO_CAPACITY_SIGN in error.message
+                raise UncertainAllocationError(
+                    message, hint=hint, is_shortage=is_shortage
+                ) from error
             raise
 
     def upload(self, name: str, source: Path, destination: str) -> None:

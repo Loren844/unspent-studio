@@ -33,6 +33,7 @@ def colab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeColab
         "late_seconds": 0,
         "retry_is_refused": False,
         "broken_gpus": [],
+        "short_gpus": [],
         "failing_stops": 0,
         "failing_lists": 0,
         "broken_kernel": False,

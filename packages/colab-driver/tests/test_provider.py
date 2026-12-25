@@ -306,6 +306,61 @@ def test_an_unclear_allocation_is_never_presented_as_nothing_running(
     assert provider.account().machine is MachineState.NONE
 
 
+def test_a_gpu_shortage_leaves_the_studio_free_to_try_another_gpu(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    colab.configure(short_gpus=["A100"])
+    with pytest.raises(GpuUnavailableError, match="Colab has no A100"):
+        start(provider, Gpu.A100)
+    assert provider.account().machine is MachineState.NONE
+    start(provider, Gpu.L4)
+    provider.stop()
+    assert colab.state["sessions"] == []
+
+
+def test_one_failed_look_does_not_cancel_the_try_of_another_gpu(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    colab.configure(short_gpus=["A100"])
+    allocate = provider._cli.new
+
+    def drop_one_answer(name: str, gpu: Gpu) -> None:
+        colab.configure(failing_lists=1)
+        allocate(name, gpu)
+
+    monkeypatch.setattr(provider._cli, "new", drop_one_answer)
+    with pytest.raises(GpuUnavailableError, match="Colab has no A100"):
+        start(provider, Gpu.A100)
+    assert provider.account().machine is MachineState.NONE
+
+
+def test_a_vm_that_follows_a_shortage_answer_is_released(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    colab.configure(short_gpus=["A100"], late_seconds=1)
+    with pytest.raises(GpuUnavailableError):
+        start(provider, Gpu.A100)
+    assert colab.state["log"] == ["new A100", "stop m-s-0"]
+    assert colab.state["sessions"] == []
+
+
+def test_a_shortage_that_could_not_be_checked_is_not_believed(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    colab.configure(short_gpus=["A100"])
+    allocate = provider._cli.new
+
+    def lose_the_network(name: str, gpu: Gpu) -> None:
+        colab.configure(failing_lists=100)
+        allocate(name, gpu)
+
+    monkeypatch.setattr(provider._cli, "new", lose_the_network)
+    with pytest.raises(StopNotConfirmedError):
+        start(provider, Gpu.A100)
+    colab.configure(failing_lists=0)
+    assert provider.account().machine is MachineState.UNCONFIRMED
+
+
 def test_an_unclear_answer_is_waited_for_only_once(
     colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
 ) -> None:

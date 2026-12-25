@@ -77,8 +77,11 @@ def new(arguments: list[str]) -> None:
     if gpu in state["refused_gpus"]:
         fail("[colab] Allocation refused (precondition failed). This can mean too many sessions.")
     if gpu in state["broken_gpus"]:
+        fail("[colab] Backend returned HTTP 504.")
+    is_short = gpu in state["short_gpus"]
+    if is_short and state["late_seconds"] == 0:
         fail("[colab] Backend returned HTTP 503.")
-    slow = gpu in state["slow_gpus"]
+    slow = is_short or gpu in state["slow_gpus"]
     name = "?" if slow else option(arguments, "-s")
     endpoint = f"m-s-{len(state['log'])}"
     visible_at = time.time() + (state["late_seconds"] if slow else 0)
@@ -89,6 +92,8 @@ def new(arguments: list[str]) -> None:
     save(state)
     (VM / "content").mkdir(parents=True, exist_ok=True)
     if slow:
+        if is_short:
+            fail("[colab] Backend returned HTTP 503.")
         # The real tool repeats a request that timed out, unless told not to.
         if state["retry_is_refused"] and os.environ.get("COLAB_CLI_ASSIGN_RETRIES") != "0":
             fail("[colab] Allocation refused (precondition failed).")
