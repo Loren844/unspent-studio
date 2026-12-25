@@ -7,6 +7,9 @@ from pathlib import Path
 import pytest
 from studio_cli.main import app
 from studio_core.media import ffmpeg
+from studio_core.schema import AssetState
+from studio_core.store import ProjectStore
+from studio_pipeline.jobs import JobFiles, JobKind, JobState, new_job
 from typer.testing import CliRunner
 
 runner = CliRunner()
@@ -127,3 +130,16 @@ def test_the_demo_command_produces_a_video() -> None:
     match = re.search(r"^/.*\.mp4$", output, re.MULTILINE)
     assert match, output
     assert Path(match.group()).stat().st_size > 100_000
+
+
+def test_showing_a_project_closes_a_job_left_by_a_crash(storyboard: Path, tmp_path: Path) -> None:
+    run("new", "Tide pools")
+    run("storyboard", "tide-pools", str(storyboard))
+    store = ProjectStore(tmp_path / "projects")
+    store.update("tide-pools", lambda p: setattr(p.scenes[0].image, "state", AssetState.QUEUED))
+    files = JobFiles(store.folder("tide-pools"))
+    job = new_job("tide-pools", JobKind.KEYFRAMES, 1)
+    files.save(job)
+
+    assert "queued" not in run("show", "tide-pools")
+    assert files.get(job.id).state is JobState.INTERRUPTED

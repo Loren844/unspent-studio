@@ -101,6 +101,8 @@ def list_projects() -> None:
 def show(project_id: ProjectId) -> None:
     """Show the state of every scene."""
     with open_studio() as studio:
+        # Closes a job left behind by a crash, so that its scenes do not look queued forever.
+        studio.jobs(project_id)
         loaded = studio.store.load(project_id)
         for warning in loaded.warnings:
             console.print(f"[yellow]{warning}[/]")
