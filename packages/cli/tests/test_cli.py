@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 from studio_cli.main import app
+from studio_core.compute.base import StopNotConfirmedError
+from studio_core.compute.fake import FakeProvider
 from studio_core.media import ffmpeg
 from studio_core.schema import AssetState
 from studio_core.store import ProjectStore
@@ -143,3 +145,18 @@ def test_showing_a_project_closes_a_job_left_by_a_crash(storyboard: Path, tmp_pa
 
     assert "queued" not in run("show", "tide-pools")
     assert files.get(job.id).state is JobState.INTERRUPTED
+
+
+def test_a_machine_that_may_still_run_is_explained_once(
+    storyboard: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run("new", "Tide pools")
+    run("storyboard", "tide-pools", str(storyboard))
+
+    def stop(_: FakeProvider) -> None:
+        raise StopNotConfirmedError("No L4 right now.", hint="Try again later.")
+
+    monkeypatch.setattr(FakeProvider, "stop", stop)
+    output = run("keyframes", "tide-pools", "--yes", code=1)
+    assert output.count("No L4 right now. Try again later.") == 1
+    assert "stop not confirmed" in output

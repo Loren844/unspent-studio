@@ -68,9 +68,9 @@ def _close(studio: Studio) -> bool:
     """False when a machine may still be running, once the user was told."""
     unconfirmed = studio.close()
     if unconfirmed:
-        console.print("[red]MACHINE NOT CONFIRMED STOPPED.[/] Run `unspent stop`.")
         for problem in unconfirmed:
-            console.print(problem)
+            console.print(f"[red]Machine:[/] {problem}")
+        console.print("`unspent stop` checks again.")
     return not unconfirmed
 
 
@@ -93,9 +93,12 @@ def follow(studio: Studio, job: Job) -> Job:
     if final.session is not None:
         session = final.session
         spent = "simulated" if session.simulated else "used"
-        ending = "machine stopped" if session.stopped else "MACHINE NOT CONFIRMED STOPPED"
+        ending = "machine stopped" if session.stopped else "stop not confirmed"
         console.print(f"{session.gpu}: {session.units_used:.2f} units {spent}, {ending}.")
     if final.state is not JobState.DONE:
+        if final.session is not None and not final.session.stopped:
+            # Closing the studio explains what is known about the machine, once.
+            raise typer.Exit(1)
         console.print(f"[red]{final.state.value.capitalize()}:[/] {final.error or final.message}")
         raise typer.Exit(1)
     return final

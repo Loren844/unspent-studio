@@ -2,11 +2,11 @@
 
 Start with `uv run unspent doctor`. It checks FFmpeg, SSH, disk space and your Colab account, and says how to fix what is missing.
 
-**"MACHINE NOT CONFIRMED STOPPED"**
+**"Stop not confirmed"**
 Run `uv run unspent stop`. If it still fails, run `uv run colab sessions`, then `uv run colab stop -s NAME`. The VM also releases itself after a few minutes without contact.
 
 **"Colab has no A100 for this account right now"**
-GPUs are not guaranteed, even on a paid plan. Try again later, or render with `--gpu L4`.
+GPUs are not guaranteed, even on a paid plan, and an L4 can be missing too. This costs nothing. Try again later: the wait can be a few minutes or much longer.
 
 **"The work changed since this cost was approved"**
 Someone edited the storyboard after the estimate. Ask for a new one.
