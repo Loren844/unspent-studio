@@ -274,6 +274,24 @@ def test_a_notebook_opened_meanwhile_is_never_taken_for_the_vm(
     assert provider.account().machine is MachineState.NONE
 
 
+def test_a_refusal_never_stops_a_notebook_opened_meanwhile(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    notebook = {"name": "?", "endpoint": "m-s-browser", "gpu": "L4"}
+    colab.configure(refused_gpus=["L4"])
+    allocate = provider._cli.new
+
+    def open_a_notebook_first(name: str, gpu: Gpu) -> None:
+        colab.configure(sessions=[notebook])
+        allocate(name, gpu)
+
+    monkeypatch.setattr(provider._cli, "new", open_a_notebook_first)
+    with pytest.raises(GpuUnavailableError):
+        start(provider)
+    assert colab.state["sessions"] == [notebook]
+    assert provider.account().machine is MachineState.NONE
+
+
 def test_an_unclear_allocation_is_never_presented_as_nothing_running(
     colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -315,9 +333,14 @@ def test_an_old_record_never_stops_a_notebook_opened_since(
     notebook = {"name": "?", "endpoint": "m-s-browser", "gpu": "A100"}
     colab.configure(sessions=[notebook])
 
-    with pytest.raises(StopNotConfirmedError, match="cannot identify: m-s-browser"):
-        provider.stop()
-    provider.stop()
+    # It may still be the studio's: that stays said until the user decides.
+    for _ in range(2):
+        assert provider.account().machine is MachineState.UNCONFIRMED
+        with pytest.raises(StopNotConfirmedError, match="cannot identify: m-s-browser"):
+            provider.stop()
+    colab.configure(broken_gpus=[], refused_gpus=["A100"])
+    with pytest.raises(GpuUnavailableError):
+        start(provider, Gpu.A100)
     assert colab.state["sessions"] == [notebook]
 
 

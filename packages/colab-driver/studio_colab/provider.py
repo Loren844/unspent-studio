@@ -74,6 +74,8 @@ class SessionRecord(Model):
     """Unknown until Colab confirms the VM. It may exist all the same."""
     other_endpoints: list[str] = Field(default_factory=list)
     """VMs that were already running, which are not ours to stop."""
+    reported: bool = False
+    """The user knows about a session that may be this one, and has to decide about it."""
     units_per_hour: float
 
 
@@ -145,8 +147,10 @@ class ColabProvider:
             return MachineState.NONE
         if _sessions_of(record, sessions):
             return MachineState.RUNNING
-        is_gone = record.endpoint is not None or _is_settled(record)
-        return MachineState.NONE if is_gone else MachineState.UNCONFIRMED
+        if record.endpoint is not None:
+            return MachineState.NONE
+        is_unclear = not _is_settled(record) or _unidentified(record, sessions)
+        return MachineState.UNCONFIRMED if is_unclear else MachineState.NONE
 
     def estimate(self, tasks: Sequence[Task], gpu: Gpu) -> Estimate:
         return estimates.estimate(tasks, gpu, self._measurements)
@@ -159,7 +163,10 @@ class ColabProvider:
         models = sorted({task.model.value for task in tasks})
         token = _hugging_face_token(models)
         leftover = self._read_record()
-        if leftover is not None:
+        if leftover is not None and leftover.reported:
+            # The user was told about that session, and starts again: it is not the studio's.
+            self._forget_record()
+        elif leftover is not None:
             progress("Releasing the machine of an earlier session")
             self._release(leftover)
             self._forget_record()
@@ -266,8 +273,9 @@ class ColabProvider:
         except UncertainAllocationError:
             raise
         except GpuUnavailableError:
-            # A refusal means that there is no VM. The list confirms it before the record goes.
-            if not _sessions_of(record, self._cli.sessions()):
+            # A refusal means that there is no VM. The list confirms it before the record goes. An
+            # unnamed session is not ours here: the user opened a notebook meanwhile.
+            if all(item.name != record.name for item in self._cli.sessions()):
                 self._record = None
                 self._forget_record()
             raise
@@ -518,15 +526,15 @@ class ColabProvider:
 
     def _report_unidentified(self, record: SessionRecord, sessions: Sequence[Session]) -> None:
         """Too late to tell a VM of ours from a notebook the user opened since: let them decide."""
-        unknown = [item.endpoint for item in sessions if _may_be_unnamed_vm(record, item)]
+        unknown = _unidentified(record, sessions)
         if not unknown:
             return
-        self._forget_record()
+        self._write_record(record.model_copy(update={"reported": True}))
         raise StopNotConfirmedError(
             f"Colab lists a session the studio cannot identify: {', '.join(unknown)}.",
             hint=(
                 "If you did not open it yourself, run `colab stop -s` with that name. "
-                "Otherwise start again: it will be left alone."
+                "Otherwise start your render again: it will be left alone."
             ),
         )
 
@@ -574,6 +582,10 @@ def _sessions_of(record: SessionRecord, sessions: Sequence[Session]) -> list[Ses
         return named
     # A request that timed out can still produce a VM, which then has no name.
     return [item for item in sessions if _may_be_unnamed_vm(record, item)]
+
+
+def _unidentified(record: SessionRecord, sessions: Sequence[Session]) -> list[str]:
+    return [item.endpoint for item in sessions if _may_be_unnamed_vm(record, item)]
 
 
 def _may_be_unnamed_vm(record: SessionRecord, session: Session) -> bool:
