@@ -104,7 +104,9 @@ def follow(studio: Studio, job: Job) -> Job:
     return final
 
 
-def approve(quote: Quote, *, yes: bool, max_units: float | None) -> Approval:
+def approve(
+    quote: Quote, *, yes: bool, max_units: float | None, open_notebook: bool = False
+) -> Approval:
     """Show what a render costs and get a decision."""
     estimate = quote.estimate
     basis = "measured on this machine" if estimate.measured else "reference values"
@@ -116,7 +118,11 @@ def approve(quote: Quote, *, yes: bool, max_units: float | None) -> Approval:
     for note in estimate.notes:
         console.print(f"[dim]{note}[/]")
     limit = quote.suggested_max_units if max_units is None else max_units
-    approval = Approval(quote_id=quote.id, gpu=quote.gpu, max_units=limit)
+    approval = Approval(
+        quote_id=quote.id, gpu=quote.gpu, max_units=limit, open_notebook=open_notebook
+    )
+    if open_notebook:
+        console.print(f"The {quote.gpu} notebook you opened in Colab is stopped at the end.")
     question = f"Start, and stop at {limit:g} units or {approval.max_minutes:g} minutes at most?"
     if not yes and not typer.confirm(question):
         raise typer.Exit(1)

@@ -58,13 +58,25 @@ class RenderBatch:
         self._repair_seconds = repair_seconds
 
     def run(
-        self, tasks: Sequence[Task], gpu: Gpu, limits: SessionLimits, *, allow_fallback: bool
+        self,
+        tasks: Sequence[Task],
+        gpu: Gpu,
+        limits: SessionLimits,
+        *,
+        allow_fallback: bool,
+        open_notebook: bool = False,
     ) -> str:
         failed: list[str] = []
         completed = skipped = 0
         self._mark_queued(tasks)
         try:
-            self._start(tasks, gpu, limits, allow_fallback=allow_fallback)
+            self._start(
+                tasks,
+                gpu,
+                limits,
+                allow_fallback=allow_fallback and not open_notebook,
+                open_notebook=open_notebook,
+            )
             for index, task in enumerate(tasks):
                 self._context.check_cancelled()
                 self._check_limits(limits)
@@ -89,7 +101,13 @@ class RenderBatch:
         return summary
 
     def _start(
-        self, tasks: Sequence[Task], gpu: Gpu, limits: SessionLimits, *, allow_fallback: bool
+        self,
+        tasks: Sequence[Task],
+        gpu: Gpu,
+        limits: SessionLimits,
+        *,
+        allow_fallback: bool,
+        open_notebook: bool = False,
     ) -> None:
         candidates = [Gpu.A100, Gpu.L4] if gpu is Gpu.A100 and allow_fallback else [gpu]
         for candidate in candidates:
@@ -100,7 +118,9 @@ class RenderBatch:
                 )
             )
             try:
-                self._provider.start(candidate, tasks, limits, self._progress)
+                self._provider.start(
+                    candidate, tasks, limits, self._progress, open_notebook=open_notebook
+                )
             except GpuUnavailableError:
                 if candidate is candidates[-1]:
                     raise

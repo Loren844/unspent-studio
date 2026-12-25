@@ -41,6 +41,34 @@ def start(provider: ColabProvider, gpu: Gpu = Gpu.L4, limits: SessionLimits = LI
 
 
 @needs_sshd
+def test_a_gpu_opened_in_the_browser_is_used_then_released(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    (colab.home / "vm" / "content").mkdir(parents=True)
+    other = {"name": "?", "endpoint": "m-s-other", "gpu": "L4"}
+    colab.configure(sessions=[{"name": "?", "endpoint": "m-s-mine", "gpu": "A100"}, other])
+    provider.start(Gpu.A100, [IMAGE], LIMITS, lambda _: None, open_notebook=True)
+    assert provider.status().state is SessionState.READY
+    assert provider.account().machine is MachineState.RUNNING
+    [known] = json.loads((colab.home / "sessions.json").read_text()).values()
+    assert known["endpoint"] == "m-s-mine"
+    provider.stop()
+    assert colab.state["sessions"] == [other]
+
+
+@pytest.mark.parametrize("opened", [0, 2])
+def test_the_gpu_to_take_over_must_be_unmistakable(
+    colab: FakeColab, provider: ColabProvider, opened: int
+) -> None:
+    sessions = [{"name": "?", "endpoint": f"m-s-{n}", "gpu": "A100"} for n in range(opened)]
+    colab.configure(sessions=sessions)
+    with pytest.raises(NotReadyError, match="Exactly one is needed"):
+        provider.start(Gpu.A100, [IMAGE], LIMITS, lambda _: None, open_notebook=True)
+    assert colab.state["sessions"] == sessions
+    assert colab.state["log"] == []
+
+
+@needs_sshd
 def test_a_whole_session_from_start_to_confirmed_stop(
     colab: FakeColab, provider: ColabProvider, tmp_path: Path
 ) -> None:

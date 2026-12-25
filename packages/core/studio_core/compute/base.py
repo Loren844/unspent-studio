@@ -157,9 +157,19 @@ class ComputeProvider(Protocol):
     def estimate(self, tasks: Sequence[Task], gpu: Gpu) -> Estimate: ...
 
     def start(
-        self, gpu: Gpu, tasks: Sequence[Task], limits: SessionLimits, progress: Progress
+        self,
+        gpu: Gpu,
+        tasks: Sequence[Task],
+        limits: SessionLimits,
+        progress: Progress,
+        *,
+        open_notebook: bool = False,
     ) -> None:
-        """Bring a machine up with the models `tasks` need. Cleans up after itself on failure."""
+        """Bring a machine up with the models `tasks` need. Cleans up after itself on failure.
+
+        With `open_notebook`, take over the machine the user opened by hand instead of asking for
+        one. It is released at the end like any other.
+        """
         ...
 
     def status(self) -> SessionStatus: ...

@@ -50,6 +50,12 @@ Yes = Annotated[bool, typer.Option("--yes", "-y", help="Approve the estimate wit
 MaxUnits = Annotated[
     float | None, typer.Option(help="Stop at this many units. Default: 1.5 times the estimate.")
 ]
+OpenNotebook = Annotated[
+    bool,
+    typer.Option(
+        "--open-notebook", help="Use the GPU you opened on the Colab page, and stop it at the end."
+    ),
+]
 GpuChoice = Annotated[Gpu | None, typer.Option(help="Default: the cheapest that fits the models.")]
 
 
@@ -176,11 +182,23 @@ def voice(project_id: ProjectId) -> None:
 
 @app.command()
 def keyframes(
-    project_id: ProjectId, gpu: GpuChoice = None, max_units: MaxUnits = None, yes: Yes = False
+    project_id: ProjectId,
+    gpu: GpuChoice = None,
+    max_units: MaxUnits = None,
+    yes: Yes = False,
+    open_notebook: OpenNotebook = False,
 ) -> None:
     """Render the missing keyframes."""
     with open_studio() as studio:
-        _render(studio, project_id, RenderKind.KEYFRAMES, gpu=gpu, max_units=max_units, yes=yes)
+        _render(
+            studio,
+            project_id,
+            RenderKind.KEYFRAMES,
+            gpu=gpu,
+            max_units=max_units,
+            yes=yes,
+            open_notebook=open_notebook,
+        )
         console.print(f"Look at them, then run `unspent review {project_id}`.")
 
 
@@ -225,11 +243,23 @@ def review(
 
 @app.command()
 def videos(
-    project_id: ProjectId, gpu: GpuChoice = None, max_units: MaxUnits = None, yes: Yes = False
+    project_id: ProjectId,
+    gpu: GpuChoice = None,
+    max_units: MaxUnits = None,
+    yes: Yes = False,
+    open_notebook: OpenNotebook = False,
 ) -> None:
     """Render clips for the approved keyframes."""
     with open_studio() as studio:
-        _render(studio, project_id, RenderKind.VIDEOS, gpu=gpu, max_units=max_units, yes=yes)
+        _render(
+            studio,
+            project_id,
+            RenderKind.VIDEOS,
+            gpu=gpu,
+            max_units=max_units,
+            yes=yes,
+            open_notebook=open_notebook,
+        )
 
 
 @app.command()
@@ -351,9 +381,10 @@ def _render(
     yes: bool,
     gpu: Gpu | None = None,
     max_units: float | None = None,
+    open_notebook: bool = False,
 ) -> None:
     quote = studio.quote(project_id, kind, gpu)
-    approval = approve(quote, yes=yes, max_units=max_units)
+    approval = approve(quote, yes=yes, max_units=max_units, open_notebook=open_notebook)
     follow(studio, studio.start_render(project_id, kind, approval))
 
 

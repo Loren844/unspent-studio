@@ -9,6 +9,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from colab_cli.state import SessionState, StateStore
 from studio_core.compute.base import ComputeError, Gpu, GpuUnavailableError
 from studio_core.errors import MissingToolError
 
@@ -73,8 +74,9 @@ def find_colab() -> str:
 
 
 class ColabCli:
-    def __init__(self, program: str | None = None) -> None:
+    def __init__(self, program: str | None = None, sessions_file: Path | None = None) -> None:
         self._program = program
+        self._sessions_file = sessions_file
 
     @property
     def program(self) -> str:
@@ -121,7 +123,10 @@ class ColabCli:
             )
         except ColabCommandError as error:
             message = f"Colab has no {gpu} for this account right now."
-            hint = "Try again later or choose another GPU."
+            hint = (
+                "Do not retry in a loop: Colab may block the account. The Colab page often has one "
+                "when this tool does not. Connect a notebook to it there, then use --open-notebook."
+            )
             if any(sign in error.message for sign in _REFUSED_SIGNS):
                 raise GpuUnavailableError(message, hint=hint) from error
             if any(sign in error.message for sign in _UNCERTAIN_SIGNS):
@@ -130,6 +135,24 @@ class ColabCli:
                     message, hint=hint, is_shortage=is_shortage
                 ) from error
             raise
+
+    def adopt(self, name: str, session: Session) -> None:
+        """Give a name to a session opened in the browser, so that every command can use it.
+
+        The tool has no command for this. Without an expiry date, it asks Colab for the address and
+        token of the session the first time it is used.
+        """
+        path = None if self._sessions_file is None else str(self._sessions_file)
+        StateStore(path).add(
+            SessionState(
+                name=name,
+                token="",
+                url="",
+                endpoint=session.endpoint,
+                variant="GPU",
+                accelerator=session.hardware,
+            )
+        )
 
     def upload(self, name: str, source: Path, destination: str) -> None:
         self._run(["upload", "-s", name, str(source), destination])

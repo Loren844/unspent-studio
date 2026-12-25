@@ -160,7 +160,13 @@ class ColabProvider:
     # Session
 
     def start(
-        self, gpu: Gpu, tasks: Sequence[Task], limits: SessionLimits, progress: Progress
+        self,
+        gpu: Gpu,
+        tasks: Sequence[Task],
+        limits: SessionLimits,
+        progress: Progress,
+        *,
+        open_notebook: bool = False,
     ) -> None:
         models = sorted({task.model.value for task in tasks})
         token = _hugging_face_token(models)
@@ -176,7 +182,10 @@ class ColabProvider:
         self._affordable = self._affordable_units(limits)
         began = time.time()
         try:
-            self._allocate(gpu, progress)
+            if open_notebook:
+                self._adopt(gpu, progress)
+            else:
+                self._allocate(gpu, progress)
             self._start_watchdog(limits, progress)
             self._connect(progress)
             self._measure_rate()
@@ -287,6 +296,32 @@ class ColabProvider:
         if created is None:
             raise ComputeError("Colab reported a new VM, but it is not in the session list.")
         self._save_record(record.model_copy(update={"endpoint": created.endpoint}))
+
+    def _adopt(self, gpu: Gpu, progress: Progress) -> None:
+        progress(f"Taking over the {gpu} opened in Colab")
+        found = [item for item in self._cli.sessions() if item.hardware == gpu]
+        if len(found) != 1:
+            count = f"{len(found)} sessions" if found else "no session"
+            raise NotReadyError(
+                f"Colab lists {count} with an {gpu}. Exactly one is needed.",
+                hint=(
+                    "On https://colab.research.google.com, open a new notebook, choose this GPU "
+                    "under Runtime > Change runtime type, and connect."
+                ),
+            )
+        name = f"studio-{secrets.token_hex(3)}"
+        # On disk first: from here on, the studio is the one that has to stop it.
+        self._save_record(
+            SessionRecord(
+                name=name,
+                gpu=gpu,
+                started_at=time.time(),
+                endpoint=found[0].endpoint,
+                units_per_hour=estimates.reference_rate(gpu),
+            )
+        )
+        self._state = SessionState.STARTING
+        self._cli.adopt(name, found[0])
 
     def _start_watchdog(self, limits: SessionLimits, progress: Progress) -> None:
         progress("Starting the watchdog")

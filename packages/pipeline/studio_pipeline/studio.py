@@ -278,7 +278,11 @@ class Studio:
                     self.store, self.provider, context, poll_seconds=self._poll_seconds
                 )
                 return batch.run(
-                    tasks, approval.gpu, limits, allow_fallback=approval.allow_fallback
+                    tasks,
+                    approval.gpu,
+                    limits,
+                    allow_fallback=approval.allow_fallback,
+                    open_notebook=approval.open_notebook,
                 )
 
         return self._launch(project_id, JobKind(kind.value), len(tasks), work)

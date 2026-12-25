@@ -25,6 +25,12 @@ VM = HOME / "vm"
 
 def load() -> dict[str, Any]:
     state: dict[str, Any] = json.loads(STATE.read_text())
+    known = HOME / "sessions.json"
+    if known.is_file():
+        # Like the real tool, which names the sessions its own file knows.
+        names = {item["endpoint"]: item["name"] for item in json.loads(known.read_text()).values()}
+        for session in state["sessions"]:
+            session["name"] = names.get(session["endpoint"], session["name"])
     return state
 
 

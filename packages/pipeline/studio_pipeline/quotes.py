@@ -55,6 +55,8 @@ class Approval:
     max_minutes: float = DEFAULT_MAX_MINUTES
     allow_fallback: bool = True
     """Switch to a smaller GPU, within the same limits, when the chosen one is unavailable."""
+    open_notebook: bool = False
+    """Take over the GPU the user opened on the Colab page, and stop it afterwards."""
 
 
 def build_tasks(project: Project, root: Path, kind: RenderKind) -> list[Task]:

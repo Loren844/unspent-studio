@@ -118,7 +118,7 @@ def comfy_service(colab: FakeColab) -> type[BaseHTTPRequestHandler]:
 def make_provider(colab: FakeColab, state: Path) -> ColabProvider:
     return ColabProvider(
         state,
-        cli=ColabCli(str(colab.home / "colab")),
+        cli=ColabCli(str(colab.home / "colab"), sessions_file=colab.home / "sessions.json"),
         sleep=lambda seconds: time.sleep(min(seconds, 0.2)),
         ssh_user=getpass.getuser(),
         reconnect_seconds=8,

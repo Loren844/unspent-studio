@@ -102,9 +102,15 @@ class FakeProvider:
         )
 
     def start(
-        self, gpu: Gpu, tasks: Sequence[Task], limits: SessionLimits, progress: Progress
+        self,
+        gpu: Gpu,
+        tasks: Sequence[Task],
+        limits: SessionLimits,
+        progress: Progress,
+        *,
+        open_notebook: bool = False,
     ) -> None:
-        del tasks, limits
+        del tasks, limits, open_notebook
         progress(f"Starting a simulated {gpu}")
         if gpu in self.faults.unavailable_gpus:
             raise GpuUnavailableError(f"No {gpu} is available right now.", hint="Try again later.")
