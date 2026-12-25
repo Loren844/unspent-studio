@@ -9,7 +9,9 @@ uv run colab sessions    # opens the Google sign-in the first time
 uv run unspent account   # shows your balance and running sessions
 ```
 
-The studio uses the official `colab` command line tool. Google keeps the credentials; the studio never sees your password and stores no token.
+The studio uses the official `colab` command line tool, which keeps your sign-in in the keyring of your system. The studio never sees your password or that token.
+
+A Linux server usually has no keyring. `colab` then warns that it could not save the token, and asks you to sign in again at every command, which the studio cannot do for you. Set up a keyring that works without a desktop session first; the [keyring documentation](https://keyring.readthedocs.io/en/latest/#using-keyring-on-headless-linux-systems) explains how.
 
 ## What a session does
 
