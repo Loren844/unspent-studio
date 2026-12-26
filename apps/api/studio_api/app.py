@@ -244,10 +244,12 @@ def _system(studio: Studio) -> APIRouter:
 
     @router.get("/compute")
     def compute() -> ComputeView:
+        account = studio.account()
         return ComputeView(
             provider=studio.provider.name,
             simulated=studio.provider.simulated,
-            account=studio.account(),
+            account=account,
+            capacities=studio.capacities(account),
         )
 
     @router.post("/compute/stop")

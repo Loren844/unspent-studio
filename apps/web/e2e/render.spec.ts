@@ -57,6 +57,7 @@ test("a machine that may still be running is impossible to miss", async ({ page,
           problem: null,
           machine: "running",
         },
+        capacities: [],
       },
     }),
   );
@@ -76,10 +77,16 @@ test("a notebook opened elsewhere is not offered to be stopped", async ({ page }
     problem: null,
     machine: "none",
   };
+  const capacities = [
+    { clips_gpu: "L4", units_per_short: 1.5, video_seconds: 780 },
+    { clips_gpu: "A100", units_per_short: 45, video_seconds: 0 },
+  ];
   await page.route("**/api/compute", (route) =>
-    route.fulfill({ json: { provider: "colab", simulated: false, account } }),
+    route.fulfill({ json: { provider: "colab", simulated: false, account, capacities } }),
   );
   await page.goto("/");
+  await expect(page.getByText("13 min of video with clips on an L4")).toBeVisible();
+  await expect(page.getByText("less than 30 s of video with clips on an A100")).toBeVisible();
   await expect(page.getByText("Your account runs a session opened elsewhere")).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop the machine" })).toBeHidden();
 

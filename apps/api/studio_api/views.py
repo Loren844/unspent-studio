@@ -18,6 +18,7 @@ from studio_core.schema import (
 )
 from studio_core.store import LoadedProject
 from studio_core.timing import MAX_STRETCH, is_too_long, longest_scene_seconds, scene_seconds
+from studio_pipeline.capacity import Capacity
 from studio_pipeline.jobs import Job
 from studio_pipeline.quotes import DEFAULT_MAX_MINUTES, Quote, RenderKind
 from studio_voice.catalog import VOICES
@@ -130,6 +131,7 @@ class ComputeView(BaseModel):
     provider: str
     simulated: bool
     account: Account
+    capacities: tuple[Capacity, ...]
 
 
 class PresetView(BaseModel):

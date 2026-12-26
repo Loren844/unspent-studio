@@ -210,6 +210,8 @@ export interface Compute {
     machine: "none" | "running" | "unconfirmed";
     problem: string | null;
   };
+  /** Finished video the balance covers, per GPU for the clips. Empty when unknown or simulated. */
+  capacities: { clips_gpu: Gpu; units_per_short: number; video_seconds: number }[];
 }
 
 export interface Preset {

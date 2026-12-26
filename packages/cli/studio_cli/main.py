@@ -30,6 +30,7 @@ from studio_core.schema import (
 )
 from studio_core.timing import is_too_long, longest_scene_seconds, scene_seconds
 from studio_mcp.server import create_server
+from studio_pipeline.capacity import SHORT_SECONDS
 from studio_pipeline.demo import DEMO_STORYBOARD, DEMO_TITLE, DEMO_TOPIC
 from studio_pipeline.quotes import RenderKind
 from studio_pipeline.settings import ProviderId, Settings
@@ -310,6 +311,11 @@ def account() -> None:
             console.print("Simulated provider: no account is used.")
         if state.balance is not None:
             console.print(f"Balance: {state.balance:g} units")
+        for capacity in studio.capacities(state):
+            console.print(
+                f"Enough for about {capacity.video_seconds} s of video with clips on an "
+                f"{capacity.clips_gpu}, in {SHORT_SECONDS} s shorts without second takes."
+            )
         console.print(f"Running: {', '.join(state.active_sessions) or 'nothing'}")
 
 

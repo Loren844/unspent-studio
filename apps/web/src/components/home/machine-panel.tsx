@@ -6,7 +6,7 @@ import { StopMachine } from "@/components/shell/stop-machine";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import type { Compute } from "@/lib/api-types";
-import { units } from "@/lib/format";
+import { units, videoLength } from "@/lib/format";
 import { useStudio } from "@/state/studio";
 
 /** Who renders, what is left to spend, and whether anything is running right now. */
@@ -63,12 +63,32 @@ function Account({ compute }: { compute: Compute }) {
       ) : (
         <Headline value={units(account.balance)} unit="units left" />
       )}
+      {compute.capacities.length > 0 && <Capacities capacities={compute.capacities} />}
       <p className="text-muted-foreground">
         Compute units of your paid Google plan. Images and clips use them; narration and editing run
         on this computer and do not.
       </p>
       <RunningMachines account={account} />
     </>
+  );
+}
+
+function Capacities({ capacities }: Pick<Compute, "capacities">) {
+  return (
+    <div className="grid gap-1">
+      <p>Enough for about:</p>
+      <ul>
+        {capacities.map(({ clips_gpu: gpu, video_seconds: length }) => (
+          <li key={gpu}>
+            <strong className="font-medium">{videoLength(length)}</strong> of video with clips on an{" "}
+            {gpu}
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm text-muted-foreground">
+        Counted in 30-second shorts, keeping every first take. A second take costs extra.
+      </p>
+    </div>
   );
 }
 

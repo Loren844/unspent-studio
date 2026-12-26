@@ -36,6 +36,7 @@ from studio_core.store import LoadedProject, ProjectStore
 from studio_voice.catalog import voices_for
 from studio_voice.library import ClonedVoice, VoiceLibrary
 
+from studio_pipeline.capacity import Capacity, capacities
 from studio_pipeline.jobs import (
     Job,
     JobContext,
@@ -238,6 +239,12 @@ class Studio:
 
     def account(self) -> Account:
         return self.provider.account()
+
+    def capacities(self, account: Account) -> tuple[Capacity, ...]:
+        """How much video the balance covers. Empty when nothing is spent or it is unknown."""
+        if self.provider.simulated or account.balance is None:
+            return ()
+        return capacities(self.provider, account.balance)
 
     def quote(self, project_id: str, kind: RenderKind, gpu: Gpu | None = None) -> Quote:
         recover_unrecorded(self.store, project_id, simulated=self.provider.simulated)

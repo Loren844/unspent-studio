@@ -183,7 +183,9 @@ def test_a_voice_can_be_previewed(client: TestClient) -> None:
 def test_the_web_ui_is_served_from_the_same_origin(client: TestClient) -> None:
     assert "Studio" in client.get("/").text
     assert client.get("/api/catalogue").json()["presets"][0]["name"] == "Cinematic"
-    assert client.get("/api/compute").json()["simulated"]
+    compute = client.get("/api/compute").json()
+    assert compute["simulated"]
+    assert compute["capacities"] == []
 
 
 @pytest.mark.media

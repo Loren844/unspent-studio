@@ -23,6 +23,12 @@ export function minutes(value: number): string {
   return rest === 0 ? `${rounded / 60} h` : `${Math.floor(rounded / 60)} h ${rest} min`;
 }
 
+/** Length of finished video. The API counts in whole 30-second shorts. */
+export function videoLength(seconds: number): string {
+  if (seconds < 30) return "less than 30 s";
+  return seconds < 120 ? `${seconds} s` : minutes(Math.floor(seconds / 60));
+}
+
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const SPANS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["day", 86_400],
