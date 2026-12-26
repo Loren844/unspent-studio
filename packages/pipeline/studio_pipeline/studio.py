@@ -140,11 +140,12 @@ class Studio:
         return self.store.edit(project_id, etag, change)
 
     def _apply_settings(self, project: Project, settings: ProjectSettings) -> None:
-        language = project.language
+        language, previous_voice = project.language, project.voice.voice
         apply_settings(project, settings)
+        # Built-in voices speak one language, so the same one cannot be kept.
         if (
             project.language is not language
-            and settings.voice is None
+            and project.voice.voice == previous_voice
             and project.voice.engine is VoiceEngineId.KOKORO
         ):
             voice = _default_voice(project.language, project.preset)

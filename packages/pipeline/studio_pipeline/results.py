@@ -49,6 +49,9 @@ def attach(project: Project, folder: Path, result: Result) -> None:
     if scene is None or expected != result.fingerprint:
         return
     asset = scene.image if result.is_image else scene.video
+    if result.simulated and asset.state is AssetState.DONE and not asset.simulated:
+        # Another process recorded a real file meanwhile. It cost units: keep it.
+        return
     if asset.path is not None and asset.path != result.path:
         (folder / asset.path).unlink(missing_ok=True)
     asset.path = result.path

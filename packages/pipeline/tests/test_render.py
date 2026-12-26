@@ -4,16 +4,27 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from studio_core.compute.base import Gpu, NothingToStopError, StopNotConfirmedError
 from studio_core.compute.fake import FakeProvider, Faults
 from studio_core.errors import ApprovalError, ConflictError, NotReadyError
+from studio_core.fingerprints import image_fingerprint
 from studio_core.media import ffmpeg
-from studio_core.schema import AssetState, ImageAsset, Review, SceneDraft
+from studio_core.schema import (
+    AssetState,
+    ImageAsset,
+    Language,
+    Project,
+    ProjectSettings,
+    Review,
+    SceneDraft,
+)
 from studio_pipeline.jobs import Job, JobFiles, JobState
 from studio_pipeline.quotes import Approval, RenderKind
+from studio_pipeline.results import Result, attach
 from studio_pipeline.studio import Studio
 from studio_testing import (
     ToneVoice,
@@ -455,3 +466,34 @@ def test_a_simulated_picture_never_becomes_a_paid_clip(
     image = real.store.load(project_id).project.scenes[0].image
     assert not image.simulated
     assert image.review is Review.PENDING
+
+
+def test_a_placeholder_never_replaces_a_real_file(make_studio: MakeStudio) -> None:
+    studio = make_studio()
+    project_id = add_project(studio, scenes=1)
+    loaded = studio.store.load(project_id)
+    fingerprint = image_fingerprint(loaded.project, loaded.project.scenes[0])
+    real = Result("s1", is_image=True, fingerprint=fingerprint, media_seconds=0)
+    placeholder = replace(real, simulated=True)
+    for result in (real, placeholder):
+        (loaded.root / result.path).parent.mkdir(parents=True, exist_ok=True)
+        (loaded.root / result.path).touch()
+
+        def record(project: Project, result: Result = result) -> None:
+            attach(project, loaded.root, result)
+
+        studio.store.update(project_id, record)
+
+    assert studio.store.load(project_id).project.scenes[0].image.path == real.path
+    assert (loaded.root / real.path).is_file()
+
+
+def test_a_new_language_and_speed_pick_a_voice_of_that_language(make_studio: MakeStudio) -> None:
+    studio = make_studio()
+    project_id = add_project(studio)
+    loaded = studio.store.load(project_id)
+    settings = ProjectSettings(
+        language=Language.FRENCH, voice=studio.adjust_voice(loaded.project.voice, None, 1.2)
+    )
+    voice = studio.edit(project_id, loaded.etag, settings=settings).project.voice
+    assert (voice.voice, voice.speed) == ("ff-siwis", 1.2)
