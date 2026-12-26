@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "revision": 77,
+  "id": "the-last-lighthouse",
+  "title": "The Last Lighthouse",
+  "topic": "A lighthouse keeper's final night",
+  "language": "en",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "preset": "cinematic",
+  "voice": {
+    "engine": "kokoro",
+    "voice": "am-michael",
+    "speed": 1.0
+  },
+  "music": null,
+  "captions": "clean",
+  "created_at": "2026-12-22T23:27:39Z",
+  "updated_at": "2026-12-23T10:32:41Z",
+  "scenes": [
+    {
+      "id": "s1",
+      "order": 1,
+      "narration": "For ninety-one years, the light on Gull Rock never went out.",
+      "image_prompt": "A lone stone lighthouse on a jagged black rock in a stormy sea at dusk, warm beam cutting through rain, huge waves breaking, low camera angle, 35mm film still, teal and amber palette",
+      "motion_prompt": "Waves crash against the rock, the beam sweeps slowly, slow push in",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 688194538,
+      "voice": {
+        "state": "done",
+        "path": "assets/s1/voice-1340a923d2c240bd.wav",
+        "fingerprint": "1340a923d2c240bd",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 4.16
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s1/image-f4f5d12dcd697ced.png",
+        "fingerprint": "f4f5d12dcd697ced",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 15.4,
+        "units": 0.0117,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s1/video-af928dc6248e6451.mp4",
+        "fingerprint": "af928dc6248e6451",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 134.1,
+        "units": 0.3572,
+        "media_seconds": 4.531
+      }
+    },
+    {
+      "id": "s2",
+      "order": 2,
+      "narration": "Tonight, its last keeper climbs the stairs one more time.",
+      "image_prompt": "An elderly bearded lighthouse keeper in a navy wool coat climbing a narrow spiral stone staircase, holding a brass oil lantern, seen from below, warm lantern light on wet stone walls, deep shadows, 35mm film still, teal and amber palette",
+      "motion_prompt": "He climbs steadily, the lantern sways, shadows move on the wall",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1706163423,
+      "voice": {
+        "state": "done",
+        "path": "assets/s2/voice-a99dd4b42d13478c.wav",
+        "fingerprint": "a99dd4b42d13478c",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 3.968
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s2/image-e9a19252c7bafa36.png",
+        "fingerprint": "e9a19252c7bafa36",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.0,
+        "units": 0.0061,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s2/video-aaec97f2a92790bf.mp4",
+        "fingerprint": "aaec97f2a92790bf",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 116.7,
+        "units": 0.311,
+        "media_seconds": 4.281
+      }
+    },
+    {
+      "id": "s3",
+      "order": 3,
+      "narration": "And far out in the dark, something answers the light.",
+      "image_prompt": "View from the top of a lighthouse over a black ocean at night, one distant golden light glowing on the horizon under heavy clouds, wet iron railing in the foreground, 35mm film still, teal and amber palette",
+      "motion_prompt": "The distant light pulses twice, clouds drift, slow push in",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1276892727,
+      "voice": {
+        "state": "done",
+        "path": "assets/s3/voice-e978df7abd2f3a1f.wav",
+        "fingerprint": "e978df7abd2f3a1f",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 3.541
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s3/image-26576e4c2ed967b0.png",
+        "fingerprint": "26576e4c2ed967b0",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.1,
+        "units": 0.0061,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s3/video-73c227051dfc0b66.mp4",
+        "fingerprint": "73c227051dfc0b66",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 106.4,
+        "units": 0.2834,
+        "media_seconds": 4.031
+      }
+    },
+    {
+      "id": "s4",
+      "order": 4,
+      "narration": "He knows every ship on this coast. This one is on no chart.",
+      "image_prompt": "An elderly man with a white beard, navy wool coat, standing in the glass lantern room of a lighthouse at night, leaning toward the window, worried face lit by amber light, rain on the glass, 35mm film still, teal and amber palette",
+      "motion_prompt": "He leans closer to the glass, rain runs down, the light passes over his face",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 344713857,
+      "voice": {
+        "state": "done",
+        "path": "assets/s4/voice-5f1746938335b9d5.wav",
+        "fingerprint": "5f1746938335b9d5",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 4.224
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s4/image-8c8aa1d00401d236.png",
+        "fingerprint": "8c8aa1d00401d236",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 15.1,
+        "units": 0.0115,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s4/video-089f0a019af31086.mp4",
+        "fingerprint": "089f0a019af31086",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 180.7,
+        "units": 0.137,
+        "media_seconds": 4.531
+      }
+    },
+    {
+      "id": "s5",
+      "order": 5,
+      "narration": "It answers every flash. Long, short, long. A code only one person knows.",
+      "image_prompt": "Close-up of an old weathered hand resting on a brass signal lamp shutter, warm light leaking between the slats, dark room, 35mm film still, teal and amber palette",
+      "motion_prompt": "The hand opens and closes the shutter, light flashes between the slats",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1280678453,
+      "voice": {
+        "state": "done",
+        "path": "assets/s5/voice-36c46f1b420991b3.wav",
+        "fingerprint": "36c46f1b420991b3",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 5.767
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s5/image-f040435a6b513403.png",
+        "fingerprint": "f040435a6b513403",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.0,
+        "units": 0.006,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s5/video-16559e9c3f3d86f4.mp4",
+        "fingerprint": "16559e9c3f3d86f4",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 135.1,
+        "units": 0.1025,
+        "media_seconds": 5.031
+      }
+    },
+    {
+      "id": "s6",
+      "order": 6,
+      "narration": "His son sailed out forty years ago, and never came home.",
+      "image_prompt": "A framed black and white portrait photograph of a bearded sailor aged thirty in a thick wool sweater and knit cap, wooden frame standing on a desk beside a brass compass, candle light, dust in the air, 35mm film still, teal and amber palette",
+      "motion_prompt": "Static camera. The printed photograph is a flat still picture, frozen, the portrait never moves. Only the candle flame flickers and dust drifts in the light",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 2824742808,
+      "voice": {
+        "state": "done",
+        "path": "assets/s6/voice-4867ce20302bc96d.wav",
+        "fingerprint": "4867ce20302bc96d",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 4.032
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s6/image-ee3ffa9a03e48fa2.png",
+        "fingerprint": "ee3ffa9a03e48fa2",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 15.1,
+        "units": 0.0115,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s6/video-b617fb71457aebc9.mp4",
+        "fingerprint": "b617fb71457aebc9",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 197.4,
+        "units": 0.1497,
+        "media_seconds": 4.531
+      }
+    },
+    {
+      "id": "s7",
+      "order": 7,
+      "narration": "So tonight, the keeper leaves the light on.",
+      "image_prompt": "A stone lighthouse seen from the sea at dawn, its lamp still glowing warm, calm water, a small wooden boat approaching in the mist, golden sunrise, 35mm film still, teal and amber palette",
+      "motion_prompt": "The boat glides slowly toward the lighthouse, mist drifts, the lamp glows",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 763013150,
+      "voice": {
+        "state": "done",
+        "path": "assets/s7/voice-455358072b5de08a.wav",
+        "fingerprint": "455358072b5de08a",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 2.667
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s7/image-8f6a7082a8568e86.png",
+        "fingerprint": "8f6a7082a8568e86",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.0,
+        "units": 0.0061,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s7/video-c27142e6b17797c4.mp4",
+        "fingerprint": "c27142e6b17797c4",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 72.1,
+        "units": 0.0547,
+        "media_seconds": 3.031
+      }
+    }
+  ],
+  "export": {
+    "state": "done",
+    "path": "exports/the-last-lighthouse-5945f7714a667708.mp4",
+    "fingerprint": "5945f7714a667708",
+    "attempts": 0,
+    "error": null,
+    "compute_seconds": 0.0,
+    "units": 0.0,
+    "media_seconds": 30.8
+  }
+}

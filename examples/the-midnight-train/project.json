@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "revision": 46,
+  "id": "the-midnight-train",
+  "title": "The Midnight Train",
+  "topic": "A train that carries lost things",
+  "language": "en",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "preset": "anime",
+  "voice": {
+    "engine": "kokoro",
+    "voice": "af-bella",
+    "speed": 1.0
+  },
+  "music": null,
+  "captions": "pop",
+  "created_at": "2026-12-22T23:47:12Z",
+  "updated_at": "2026-12-23T10:05:22Z",
+  "scenes": [
+    {
+      "id": "s1",
+      "order": 1,
+      "narration": "Every night at midnight, one empty train stops in the rice fields.",
+      "image_prompt": "A small vintage two-car train with nobody inside, empty seats behind glowing windows, stopped at a tiny rural platform between flooded rice fields, no people anywhere, huge starry sky reflected in the water",
+      "motion_prompt": "Static camera. Only the stars shimmer in the water and the grass sways in the wind. The empty train stands still, its windows glow. No people",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1725494311,
+      "voice": {
+        "state": "done",
+        "path": "assets/s1/voice-3b4d1c706cc5d7fb.wav",
+        "fingerprint": "3b4d1c706cc5d7fb",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 4.158
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s1/image-be18311c194d2620.png",
+        "fingerprint": "be18311c194d2620",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 7.9,
+        "units": 0.006,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s1/video-c78a5ed7b6a68ab9.mp4",
+        "fingerprint": "c78a5ed7b6a68ab9",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 195.0,
+        "units": 0.1479,
+        "media_seconds": 4.531
+      }
+    },
+    {
+      "id": "s2",
+      "order": 2,
+      "narration": "Nobody ever gets off. So Mio decides to get on.",
+      "image_prompt": "A teenage girl with short black hair, yellow raincoat and red backpack standing on a small platform at night in front of an open lit train door, seen from behind",
+      "motion_prompt": "Her hair and coat move in the wind, she takes one step toward the door",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1547409103,
+      "voice": {
+        "state": "done",
+        "path": "assets/s2/voice-23181ae4d9ab2be6.wav",
+        "fingerprint": "23181ae4d9ab2be6",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 3.465
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s2/image-3afd171d7a725a7a.png",
+        "fingerprint": "3afd171d7a725a7a",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.0,
+        "units": 0.006,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s2/video-f030a82b4f2b5a9f.mp4",
+        "fingerprint": "f030a82b4f2b5a9f",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 91.8,
+        "units": 0.0696,
+        "media_seconds": 3.781
+      }
+    },
+    {
+      "id": "s3",
+      "order": 3,
+      "narration": "The seats are full of lost things. Umbrellas. Kites. A single red shoe.",
+      "image_prompt": "Inside of an old train carriage at night with wooden seats covered with lost umbrellas, colorful paper kites and toys, warm lamps, no people",
+      "motion_prompt": "The kites and umbrellas sway softly as the train moves, lamps swing",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1879804436,
+      "voice": {
+        "state": "done",
+        "path": "assets/s3/voice-3638b25d2c8d77fd.wav",
+        "fingerprint": "3638b25d2c8d77fd",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 4.959
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s3/image-5ed190790642bc71.png",
+        "fingerprint": "5ed190790642bc71",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.1,
+        "units": 0.0061,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s3/video-415a0b95f3b5324c.mp4",
+        "fingerprint": "415a0b95f3b5324c",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 133.5,
+        "units": 0.1012,
+        "media_seconds": 5.031
+      }
+    },
+    {
+      "id": "s4",
+      "order": 4,
+      "narration": "And at the last stop, someone has been waiting to give hers back.",
+      "image_prompt": "A real small white fox, a wild animal on four paws, wearing a blue scarf, sitting upright on its haunches on a wooden railway platform at sunrise, an old brown teddy bear lying in front of its paws, clouds below the platform like a sea",
+      "motion_prompt": "The fox tilts its head, the scarf flutters, clouds roll below",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1128293892,
+      "voice": {
+        "state": "done",
+        "path": "assets/s4/voice-8cb8be0afdcb4c0c.wav",
+        "fingerprint": "8cb8be0afdcb4c0c",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 3.593
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s4/image-ae5b1e8cfa105bb7.png",
+        "fingerprint": "ae5b1e8cfa105bb7",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 63.6,
+        "units": 0.0482,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s4/video-bc1ed1eee45d5f8c.mp4",
+        "fingerprint": "bc1ed1eee45d5f8c",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 100.7,
+        "units": 0.0764,
+        "media_seconds": 4.031
+      }
+    }
+  ],
+  "export": {
+    "state": "done",
+    "path": "exports/the-midnight-train-dc4596f3b4513ab5.mp4",
+    "fingerprint": "dc4596f3b4513ab5",
+    "attempts": 0,
+    "error": null,
+    "compute_seconds": 0.0,
+    "units": 0.0,
+    "media_seconds": 17.567
+  }
+}

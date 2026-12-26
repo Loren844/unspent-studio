@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "revision": 30,
+  "id": "tenth-floor",
+  "title": "Tenth Floor",
+  "topic": "An elevator with one floor too many",
+  "language": "en",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "preset": "horror-mystery",
+  "voice": {
+    "engine": "kokoro",
+    "voice": "am-onyx",
+    "speed": 1.0
+  },
+  "music": null,
+  "captions": "clean",
+  "created_at": "2026-12-22T23:47:14Z",
+  "updated_at": "2026-12-23T09:30:48Z",
+  "scenes": [
+    {
+      "id": "s1",
+      "order": 1,
+      "narration": "The elevator in this building has nine floors. Tonight, it shows ten.",
+      "image_prompt": "Close view of an old elevator interior panel with round brass buttons, one button glowing cold blue light, dark scratched metal",
+      "motion_prompt": "The glowing button flickers, very slow push in",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 3151764172,
+      "voice": {
+        "state": "done",
+        "path": "assets/s1/voice-ed806fff743d7558.wav",
+        "fingerprint": "ed806fff743d7558",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 4.859
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s1/image-e2371c2e988c11c0.png",
+        "fingerprint": "e2371c2e988c11c0",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.2,
+        "units": 0.0062,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s1/video-32ead9b4db5e514d.mp4",
+        "fingerprint": "32ead9b4db5e514d",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 199.2,
+        "units": 0.1511,
+        "media_seconds": 5.031
+      }
+    },
+    {
+      "id": "s2",
+      "order": 2,
+      "narration": "The doors open on a hallway you have never seen.",
+      "image_prompt": "A long narrow hotel hallway seen from inside an elevator, open metal doors, old wallpaper, one cold light at the far end, fog on the floor",
+      "motion_prompt": "Fog drifts along the floor, the far light flickers",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 3774091029,
+      "voice": {
+        "state": "done",
+        "path": "assets/s2/voice-17913c4a30fcb5d1.wav",
+        "fingerprint": "17913c4a30fcb5d1",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 3.374
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s2/image-15911ebece50c644.png",
+        "fingerprint": "15911ebece50c644",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.2,
+        "units": 0.0062,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s2/video-072dd47489dc0c46.mp4",
+        "fingerprint": "072dd47489dc0c46",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 92.5,
+        "units": 0.0701,
+        "media_seconds": 3.781
+      }
+    },
+    {
+      "id": "s3",
+      "order": 3,
+      "narration": "Every door has a name on it. The last one is yours.",
+      "image_prompt": "A dark wooden door at the end of an old hallway, slightly open, cold light coming from the gap, blank brass plate on the door",
+      "motion_prompt": "The door opens slowly by itself, cold light spreads",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 861709731,
+      "voice": {
+        "state": "done",
+        "path": "assets/s3/voice-4ea39a45c7cd1bdc.wav",
+        "fingerprint": "4ea39a45c7cd1bdc",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 4.027
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s3/image-2fd7e9c0365aad65.png",
+        "fingerprint": "2fd7e9c0365aad65",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.2,
+        "units": 0.0062,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s3/video-fc3898e5093c150f.mp4",
+        "fingerprint": "fc3898e5093c150f",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 117.7,
+        "units": 0.0892,
+        "media_seconds": 4.531
+      }
+    },
+    {
+      "id": "s4",
+      "order": 4,
+      "narration": "And from inside, your own voice says: finally.",
+      "image_prompt": "A silhouette of a person standing still in a dark room in front of a tall window with cold moonlight and fog, face not visible",
+      "motion_prompt": "The silhouette slowly turns its head, curtains move",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 3547699082,
+      "voice": {
+        "state": "done",
+        "path": "assets/s4/voice-7207ceb1d9d5bea1.wav",
+        "fingerprint": "7207ceb1d9d5bea1",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 3.513
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s4/image-4f768d7d4985d832.png",
+        "fingerprint": "4f768d7d4985d832",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.1,
+        "units": 0.0062,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s4/video-97563e2b47d13fd6.mp4",
+        "fingerprint": "97563e2b47d13fd6",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 101.0,
+        "units": 0.0766,
+        "media_seconds": 4.031
+      }
+    }
+  ],
+  "export": {
+    "state": "done",
+    "path": "exports/tenth-floor-9caa2ba6e7d2c836.mp4",
+    "fingerprint": "9caa2ba6e7d2c836",
+    "attempts": 0,
+    "error": null,
+    "compute_seconds": 0.0,
+    "units": 0.0,
+    "media_seconds": 17.166
+  }
+}

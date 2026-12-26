@@ -1,0 +1,26 @@
+# Examples
+
+Made with this studio: open models on Colab, a local voice, no editing by hand. The published videos are reduced to 720x1280 to keep the repository small; the studio exports 1080x1920.
+
+| Video | Look | Length |
+|---|---|---|
+| [The Last Lighthouse](the-last-lighthouse/the-last-lighthouse.mp4) | Cinematic | 30.8 s |
+| [The Midnight Train](the-midnight-train/the-midnight-train.mp4) | Anime | 17.6 s |
+| [Morning on Mars](morning-on-mars/morning-on-mars.mp4) | Immersive POV | 14.9 s |
+| [Tenth Floor](tenth-floor/tenth-floor.mp4) | Horror | 17.2 s |
+
+Each folder has the `project.json` behind the video, with every prompt and seed, and what each file took to render.
+
+The clips come from an L4, except the first three of The Last Lighthouse, which come from an A100.
+
+## Start from one
+
+```bash
+mkdir -p projects
+cp -r examples/the-midnight-train projects/
+uv run unspent show the-midnight-train
+```
+
+The generated files are not in the repository, so every scene starts as pending. Change what you like, then record the voice and render.
+
+Some scenes took more than one try: a passer-by appeared in front of the empty train, the first fox had a human body, and the man in the old photograph started to move. That is what the review step is for.

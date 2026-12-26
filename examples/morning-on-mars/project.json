@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "revision": 37,
+  "id": "morning-on-mars",
+  "title": "Morning on Mars",
+  "topic": "Your first morning on Mars",
+  "language": "en",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "preset": "immersive-pov",
+  "voice": {
+    "engine": "kokoro",
+    "voice": "af-heart",
+    "speed": 1.0
+  },
+  "music": null,
+  "captions": "pop",
+  "created_at": "2026-12-22T23:47:13Z",
+  "updated_at": "2026-12-23T09:48:18Z",
+  "scenes": [
+    {
+      "id": "s1",
+      "order": 1,
+      "narration": "You wake up on Mars. The coffee is still warm.",
+      "image_prompt": "Hands in light grey sleeves holding a steaming metal mug inside a small Mars habitat, round window showing red desert at sunrise",
+      "motion_prompt": "Steam rises from the mug, slight sway toward the window",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 3789501670,
+      "voice": {
+        "state": "done",
+        "path": "assets/s1/voice-4f3b06b9e4bec396.wav",
+        "fingerprint": "4f3b06b9e4bec396",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 2.837
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s1/image-b0374e9e9cc25b5a.png",
+        "fingerprint": "b0374e9e9cc25b5a",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.1,
+        "units": 0.0061,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s1/video-e116cd7ca779a175.mp4",
+        "fingerprint": "e116cd7ca779a175",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 78.1,
+        "units": 0.0592,
+        "media_seconds": 3.281
+      }
+    },
+    {
+      "id": "s2",
+      "order": 2,
+      "narration": "Outside, it is minus sixty. You check your seals twice.",
+      "image_prompt": "Gloved hands of a white space suit closing a wrist seal in a small airlock, orange light, the outer door ahead",
+      "motion_prompt": "The gloves turn and lock the seal, slight breathing sway",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1375643411,
+      "voice": {
+        "state": "done",
+        "path": "assets/s2/voice-9df233dbc72d390c.wav",
+        "fingerprint": "9df233dbc72d390c",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 3.477
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s2/image-bd422770ea09d593.png",
+        "fingerprint": "bd422770ea09d593",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.0,
+        "units": 0.0061,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s2/video-965a2bbc6320b472.mp4",
+        "fingerprint": "965a2bbc6320b472",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 91.8,
+        "units": 0.0696,
+        "media_seconds": 3.781
+      }
+    },
+    {
+      "id": "s3",
+      "order": 3,
+      "narration": "Your steps are the only ones for two hundred million kilometers.",
+      "image_prompt": "An astronaut looking ahead across an empty rust-red Martian desert, heavy grey space boots with thick ridged soles at the bottom of the frame, dusty butterscotch sky, small pale sun, rocks and dunes, no other people",
+      "motion_prompt": "Walking forward slowly over red dust, dust lifts from each step",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 710295520,
+      "voice": {
+        "state": "done",
+        "path": "assets/s3/voice-3c0e676105488228.wav",
+        "fingerprint": "3c0e676105488228",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 3.735
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s3/image-61e0f45095760c17.png",
+        "fingerprint": "61e0f45095760c17",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 7.9,
+        "units": 0.006,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s3/video-9bba4fbf8646cce3.mp4",
+        "fingerprint": "9bba4fbf8646cce3",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 100.9,
+        "units": 0.0765,
+        "media_seconds": 4.031
+      }
+    },
+    {
+      "id": "s4",
+      "order": 4,
+      "narration": "Until you find another set of footprints. And they are fresh.",
+      "image_prompt": "Fresh deep prints of heavy ridged boot soles in rust-red Martian sand, leading away over a dune ridge, long shadows, dusty butterscotch sky, a thick white space suit glove pointing at them from the edge of the frame",
+      "motion_prompt": "The view rises slowly from the footprints to the ridge, dust drifts",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1177666387,
+      "voice": {
+        "state": "done",
+        "path": "assets/s4/voice-04f212f86a7998cd.wav",
+        "fingerprint": "04f212f86a7998cd",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "media_seconds": 3.404
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s4/image-a317e6e2d30ed5a3.png",
+        "fingerprint": "a317e6e2d30ed5a3",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 7.9,
+        "units": 0.006,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s4/video-89134e7b6da061c1.mp4",
+        "fingerprint": "89134e7b6da061c1",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 92.4,
+        "units": 0.0701,
+        "media_seconds": 3.781
+      }
+    }
+  ],
+  "export": {
+    "state": "done",
+    "path": "exports/morning-on-mars-0d57e63232f2ffad.mp4",
+    "fingerprint": "0d57e63232f2ffad",
+    "attempts": 0,
+    "error": null,
+    "compute_seconds": 0.0,
+    "units": 0.0,
+    "media_seconds": 14.866
+  }
+}
