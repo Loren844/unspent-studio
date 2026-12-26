@@ -61,8 +61,8 @@ _SETUP_SECONDS = 30 * 60
 _STOP_ATTEMPTS = 5
 _LATE_VM_CHECKS = 13
 _LATE_VM_CHECK_SECONDS = 5
-_ALLOCATION_SETTLES_SECONDS = 600
 _CELL_EXIT_SECONDS = 5.0
+_ALLOCATION_SETTLES_SECONDS = 600
 """After this long, a VM that Colab still does not list was never created."""
 _RATE_CHECK_SECONDS = 120
 _REMOTE_FOLDER = "/content/studio"
@@ -499,7 +499,8 @@ class ColabProvider:
                 measured = time.monotonic()
                 try:
                     self._measure_rate()
-                except (ComputeError, httpx.HTTPError) as error:
+                except (ComputeError, httpx.HTTPError, OSError) as error:
+                    # A full disk included: this thread also renews the lease.
                     logger.warning("Could not read the unit rate: %s", error)
 
     def _call[T](self, action: Callable[[Comfy], T]) -> T:

@@ -591,3 +591,25 @@ def test_the_account_reports_why_it_is_unreachable(
     account = provider.account()
     assert not account.connected
     assert "sign-in link" in (account.problem or "")
+
+
+@needs_sshd
+def test_a_full_disk_does_not_end_the_lease_renewal(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Another open session keeps the rate uncertain, so it is measured again and again.
+    colab.configure(sessions=[{"name": "notebook", "endpoint": "m-s-user", "gpu": "L4"}])
+    monkeypatch.setattr(provider_module, "_RATE_CHECK_SECONDS", 0)
+    start(provider)
+    attempts: list[None] = []
+
+    def fail() -> None:
+        attempts.append(None)
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(provider, "_measure_rate", fail)
+    deadline = time.monotonic() + 20
+    # A second attempt proves that the thread, which also renews the lease, survived the first.
+    while len(attempts) < 2:
+        assert time.monotonic() < deadline
+        time.sleep(0.05)

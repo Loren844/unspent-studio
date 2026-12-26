@@ -14,12 +14,12 @@ from studio_core.store import write_atomic
 
 from studio_colab.workflows import WORKER
 
-_REFERENCE_RATES = {Gpu.L4: 2.7, Gpu.A100: 7.5}
+_REFERENCE_RATES = {Gpu.L4: 2.73, Gpu.A100: 9.59}
 _REFERENCE_SETUP_SECONDS = 180
 _REFERENCE_DOWNLOAD_BYTES_PER_SECOND = 200e6
 _REFERENCE_SECONDS_PER_IMAGE = {Gpu.L4: 15.0, Gpu.A100: 8.0}
 _REFERENCE_SECONDS_PER_CLIP_SECOND = {
-    ("wan2.2-i2v-14b", Gpu.A100): 25.0,
+    ("wan2.2-i2v-14b", Gpu.A100): 28.0,
     ("wan2.2-i2v-14b", Gpu.L4): 40.0,
     ("ltx-2.5", Gpu.A100): 8.0,
     ("ltx-2.5", Gpu.L4): 16.0,
