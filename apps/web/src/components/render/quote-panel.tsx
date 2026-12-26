@@ -41,6 +41,7 @@ export function QuotePanel({ kind }: { kind: RenderKind }) {
   return (
     <ApprovalForm
       quote={quote}
+      chosenGpu={gpu ?? quote.gpu}
       compute={compute.data}
       isStale={loading}
       onGpuChange={setGpu}
@@ -51,6 +52,8 @@ export function QuotePanel({ kind }: { kind: RenderKind }) {
 
 interface ApprovalFormProps {
   quote: Quote;
+  /** Ahead of `quote.gpu` while the quote for a new choice is on its way. */
+  chosenGpu: Gpu;
   compute: Compute | null;
   /** A newer quote is on its way. */
   isStale: boolean;
@@ -58,7 +61,14 @@ interface ApprovalFormProps {
   onRefused: () => void;
 }
 
-function ApprovalForm({ quote, compute, isStale, onGpuChange, onRefused }: ApprovalFormProps) {
+function ApprovalForm({
+  quote,
+  chosenGpu,
+  compute,
+  isStale,
+  onGpuChange,
+  onRefused,
+}: ApprovalFormProps) {
   const { id } = useProject();
   const { start, starting, error } = useStartJob();
   const [typedUnits, setTypedUnits] = useState<string | null>(null);
@@ -126,7 +136,7 @@ function ApprovalForm({ quote, compute, isStale, onGpuChange, onRefused }: Appro
               <input
                 type="radio"
                 name="gpu"
-                checked={gpu === option}
+                checked={chosenGpu === option}
                 onChange={() => onGpuChange(option)}
                 className="size-4"
               />
@@ -202,7 +212,7 @@ function ApprovalForm({ quote, compute, isStale, onGpuChange, onRefused }: Appro
       >
         {estimate.simulated
           ? `Render ${work} (simulated, nothing is spent)`
-          : `Render ${work}, spend up to ${units(maxUnits)} units`}
+          : `Render ${work}, spend up to ${units(maxUnits)} ${maxUnits === 1 ? "unit" : "units"}`}
       </Button>
     </form>
   );

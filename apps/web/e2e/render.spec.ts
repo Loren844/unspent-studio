@@ -89,3 +89,20 @@ test("a notebook opened elsewhere is not offered to be stopped", async ({ page }
   await expect(page.getByText("A machine may be starting or still running")).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop the machine" })).toBeVisible();
 });
+
+test("the chosen GPU stays selected while its cost is estimated", async ({ page, request }) => {
+  const id = await createProject(request, "Slow estimate");
+  await page.route(`**/api/projects/${id}/quote`, async (route) => {
+    const { gpu } = route.request().postDataJSON() as { gpu: string | null };
+    if (gpu === "A100") await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
+  });
+  await page.goto(`/render/?project=${id}`);
+  await page.getByRole("button", { name: "Record 2 scenes" }).click();
+  const start = page.getByRole("button", { name: "Render 2 keyframes" });
+  await expect(start).toBeEnabled();
+  // `check` fails if the choice jumps back before the new estimate arrives.
+  await page.getByRole("radio", { name: "A100" }).check();
+  await expect(start).toBeDisabled();
+  await expect(page.getByText("A100 rate")).toBeVisible();
+});
