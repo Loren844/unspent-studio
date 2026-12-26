@@ -8,8 +8,9 @@ from enum import StrEnum
 from studio_colab.api import load_api
 from studio_colab.cli import find_colab
 from studio_core.errors import StudioError
-from studio_core.media import ffmpeg, ffmpeg_filters
 from studio_pipeline.studio import Studio
+
+from studio_cli import ffmpeg_build
 
 _NEEDED_DISK_GB = 2
 
@@ -43,16 +44,9 @@ def run_checks(studio: Studio) -> list[Check]:
 
 def _check_ffmpeg(_: Studio) -> Check:
     name = "FFmpeg"
-    install = "Install a full FFmpeg build, with libx264 and libass."
-    try:
-        ffmpeg(["-f", "lavfi", "-i", "nullsrc=d=0.1", "-c:v", "libx264", "-f", "null", "-"])
-        filters = ffmpeg_filters()
-    except StudioError as error:
-        return Check(name, Status.MISSING, error.message, install)
-    if shutil.which("ffprobe") is None:
-        return Check(name, Status.MISSING, "ffprobe is not on PATH.", install)
-    if "ass" not in filters:
-        return Check(name, Status.MISSING, "This build cannot draw captions.", install)
+    problem = ffmpeg_build.find_problem()
+    if problem is not None:
+        return Check(name, Status.MISSING, problem, "Run `./start.sh`: it downloads one.")
     return Check(name, Status.OK, "encodes H.264 and draws captions")
 
 
@@ -105,7 +99,7 @@ def _check_api(studio: Studio) -> Check:
             name,
             Status.OPTIONAL,
             "not connected, so GPUs are harder to get",
-            "Run `unspent connect` with the id of a Google Cloud project.",
+            "Run `unspent connect`.",
         )
     return Check(name, Status.OK, "a Google Cloud project is set for GPU requests")
 

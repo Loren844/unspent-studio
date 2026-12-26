@@ -15,6 +15,8 @@ from studio_pipeline.quotes import Approval, Quote
 from studio_pipeline.settings import Settings
 from studio_pipeline.studio import Studio
 
+from studio_cli import ffmpeg_build
+
 console = Console(highlight=False)
 _REFRESH_SECONDS = 0.25
 
@@ -40,10 +42,23 @@ class _StopSignals:
 
 
 @contextmanager
+def explained_errors() -> Iterator[None]:
+    """Turns expected errors into a message and an exit code."""
+    try:
+        yield
+    except StudioError as error:
+        console.print(f"[red]Error:[/] {error.message}")
+        if error.hint:
+            console.print(error.hint)
+        raise typer.Exit(1) from None
+
+
+@contextmanager
 def open_studio(settings: Settings | None = None) -> Iterator[Studio]:
     """A studio that turns expected errors into messages and always releases its machine."""
     signals = _StopSignals()
-    try:
+    ffmpeg_build.use_own_build()
+    with explained_errors():
         studio = build_studio(settings)
         try:
             try:
@@ -57,11 +72,6 @@ def open_studio(settings: Settings | None = None) -> Iterator[Studio]:
             is_stopped = _close(studio)
         if not is_stopped:
             raise typer.Exit(1)
-    except StudioError as error:
-        console.print(f"[red]Error:[/] {error.message}")
-        if error.hint:
-            console.print(error.hint)
-        raise typer.Exit(1) from None
 
 
 def _close(studio: Studio) -> bool:

@@ -8,6 +8,7 @@ import json
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ _ENABLE_URL = (
     "https://serviceusage.googleapis.com/v1/projects/{project}/services/"
     "colaboratory.googleapis.com:enable"
 )
+_PROJECTS_URL = "https://cloudresourcemanager.googleapis.com/v1/projects"
 _ENABLE_CHECKS = 20
 _ENABLE_CHECK_SECONDS = 3
 _REQUEST_SECONDS = 60
@@ -151,7 +153,38 @@ class RuntimeApi:
             raise ComputeError("Could not reach the Colab API.") from error
 
 
+@dataclass(frozen=True, slots=True)
+class CloudProject:
+    id: str
+    name: str
+
+
+def list_projects() -> list[CloudProject]:
+    """The Google Cloud projects of the signed-in account."""
+    session, found = _open_session(), []
+    query = {"filter": "lifecycleState:ACTIVE"}
+    try:
+        while True:
+            response = session.get(_PROJECTS_URL, params=query, timeout=_REQUEST_SECONDS)
+            response.raise_for_status()
+            page = response.json()
+            found += page.get("projects", [])
+            if not page.get("nextPageToken"):
+                break
+            query["pageToken"] = page["nextPageToken"]
+    except (requests.RequestException, GoogleAuthError) as error:
+        raise ComputeError(
+            "Could not list your Google Cloud projects.",
+            hint="Pass the id of one instead: `unspent connect PROJECT_ID`.",
+        ) from error
+    return [CloudProject(item["projectId"], item.get("name", item["projectId"])) for item in found]
+
+
 def _open_session() -> requests.Session:
+    return AuthorizedSession(load_credentials())  # type: ignore[no-untyped-call]
+
+
+def load_credentials() -> Credentials:
     """Use the sign-in of the `colab` tool.
 
     Its own function for this asks for a code on standard input when the network is down. That would
@@ -164,12 +197,11 @@ def _open_session() -> requests.Session:
     file = Path(LEGACY_TOKEN_PATH)
     try:
         content = json.loads(token or file.read_text())
-        credentials = Credentials.from_authorized_user_info(content)  # type: ignore[no-untyped-call]
-        return AuthorizedSession(credentials)  # type: ignore[no-untyped-call]
+        return Credentials.from_authorized_user_info(content)  # type: ignore[no-any-return, no-untyped-call]
     except (OSError, ValueError) as error:
         raise ComputeError(
             "No Google account is connected to Colab.",
-            hint="Run `colab sessions` in a terminal and follow the sign-in link.",
+            hint="Run `uv run unspent connect` in a terminal and follow the sign-in link.",
         ) from error
 
 

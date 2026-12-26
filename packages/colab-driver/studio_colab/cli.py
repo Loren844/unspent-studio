@@ -197,7 +197,7 @@ class ColabCli:
         if _needs_sign_in(detail):
             raise NotSignedInError(
                 "No Google account is connected to Colab.",
-                hint="Run `colab sessions` in a terminal and follow the sign-in link.",
+                hint="Run `uv run unspent connect` in a terminal and follow the sign-in link.",
             )
         last_line = detail.splitlines()[-1] if detail else "no output"
         raise ColabCommandError(f"`colab {arguments[0]}` failed: {detail[-600:] or last_line}")

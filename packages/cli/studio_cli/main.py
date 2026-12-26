@@ -16,8 +16,6 @@ import uvicorn
 from pydantic import TypeAdapter, ValidationError
 from rich.table import Table
 from studio_api.app import WEB_BUILD, create_app
-from studio_colab.api import RuntimeApi, save_project
-from studio_colab.cli import ColabCli
 from studio_core.compute.base import Gpu
 from studio_core.errors import StudioError
 from studio_core.schema import (
@@ -37,8 +35,9 @@ from studio_pipeline.quotes import RenderKind
 from studio_pipeline.settings import ProviderId, Settings
 from studio_pipeline.studio import Studio
 
-from studio_cli.console import approve, console, follow, open_studio
+from studio_cli.console import approve, console, explained_errors, follow, open_studio
 from studio_cli.doctor import Status, run_checks
+from studio_cli.setup import connect_project, ensure_ffmpeg, prepare_google
 from studio_cli.voices import voices_app
 
 app = typer.Typer(
@@ -59,6 +58,8 @@ OpenNotebook = Annotated[
         "--open-notebook", help="Use the GPU you opened on the Colab page, and stop it at the end."
     ),
 ]
+Port = Annotated[int, typer.Option(min=1024, max=65535)]
+Browser = Annotated[bool, typer.Option(help="Open the page in the default browser.")]
 GpuChoice = Annotated[
     Gpu | None, typer.Option(help="Default: L4 for keyframes, A100 for Wan clips.")
 ]
@@ -314,22 +315,18 @@ def account() -> None:
 
 @app.command()
 def connect(
-    project: Annotated[str, typer.Argument(help="Id of a Google Cloud project you own.")],
+    project: Annotated[
+        str | None, typer.Argument(help="Id of a Google Cloud project. Default: choose in a list.")
+    ] = None,
     yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask for confirmation.")] = False,
+    sign_in: Annotated[
+        bool, typer.Option("--sign-in", help="Sign in again, for example with another account.")
+    ] = False,
 ) -> None:
-    """Let the studio ask for GPUs through the Colab API. Needed once."""
+    """Sign in to Google and let the studio ask for GPUs through the Colab API. Needed once."""
     with open_studio() as studio:
-        console.print(
-            f"This enables the Colab API in the Google Cloud project '{project}' and changes "
-            "nothing else in it. Billing is not touched."
-        )
-        if not yes and not typer.confirm("Continue?"):
+        if not connect_project(studio.settings, project, yes=yes, new_sign_in=sign_in):
             raise typer.Exit(1)
-        # Reports a missing sign-in with instructions, where the API client would ask for a code.
-        account = ColabCli().usage()
-        RuntimeApi(project).enable()
-        save_project(studio.settings.state, project)
-        console.print(f"Connected. Balance: {account.balance:g} units.")
 
 
 @app.command()
@@ -372,12 +369,25 @@ def _require_free_port(port: int) -> None:
 
 
 @app.command()
-def ui(
-    port: Annotated[int, typer.Option(min=1024, max=65535)] = 8420,
-    browser: Annotated[bool, typer.Option(help="Open the page in the default browser.")] = True,
-) -> None:
+def start(port: Port = 8420, browser: Browser = True) -> None:
+    """Prepare what is missing, then open the studio. `./start.sh` runs this."""
+    settings = Settings.from_environment()
+    # Signing in and choosing a project happen before the studio exists: nothing to release yet.
+    with explained_errors():
+        ensure_ffmpeg()
+        if settings.provider is ProviderId.COLAB:
+            settings = prepare_google(settings)
+    _serve(settings, port, browser=browser)
+
+
+@app.command()
+def ui(port: Port = 8420, browser: Browser = True) -> None:
     """Open the studio in the browser. Only reachable from this machine."""
-    with open_studio() as studio:
+    _serve(None, port, browser=browser)
+
+
+def _serve(settings: Settings | None, port: int, *, browser: bool) -> None:
+    with open_studio(settings) as studio:
         if not WEB_BUILD.is_dir():
             raise StudioError(
                 "The web interface is not built.",

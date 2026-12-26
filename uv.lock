@@ -1835,6 +1835,7 @@ dependencies = [
     { name = "google-auth" },
     { name = "google-colab-cli" },
     { name = "httpx" },
+    { name = "oauthlib" },
     { name = "requests" },
     { name = "studio-core" },
 ]
@@ -1844,6 +1845,7 @@ requires-dist = [
     { name = "google-auth", specifier = ">=2" },
     { name = "google-colab-cli", specifier = "==0.8.1" },
     { name = "httpx", specifier = ">=0.28" },
+    { name = "oauthlib", specifier = ">=3.2" },
     { name = "requests", specifier = ">=2.32" },
     { name = "studio-core", editable = "packages/core" },
 ]
