@@ -201,7 +201,8 @@ function ApprovalForm({
           tone="problem"
           title="Colab is not connected"
           detail={
-            compute.account.problem ?? "Run `colab sessions` in a terminal, then check again."
+            compute.account.problem ??
+            "Run `uv run unspent connect` in a terminal, then check again."
           }
         />
       )}

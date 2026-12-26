@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Built from apps/web/src, so that running the studio does not need Node.js. CI checks it.
+/apps/web/out/** linguist-generated -diff

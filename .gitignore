@@ -22,7 +22,6 @@ dist/
 # Node
 node_modules/
 .next/
-/apps/web/out/
 *.tsbuildinfo
 next-env.d.ts
 playwright-report/

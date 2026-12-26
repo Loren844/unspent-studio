@@ -21,5 +21,6 @@ export default function config(phase: string): NextConfig {
         Promise.resolve([{ source: "/api/:path*", destination: `${API}/api/:path*` }]),
     };
   }
-  return { ...shared, output: "export" };
+  // The build is committed. A constant id keeps it identical when nothing changed.
+  return { ...shared, output: "export", generateBuildId: () => "studio" };
 }

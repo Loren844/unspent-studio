@@ -42,9 +42,8 @@ function Account({ compute }: { compute: Compute }) {
         </p>
         <RunningMachines account={account} />
         <p className="text-sm text-muted-foreground">
-          To render for real, restart <code>unspent ui</code> without{" "}
-          <code>UNSPENT_PROVIDER=simulated</code>. You need a paid Google plan that includes Colab
-          compute units.
+          To render for real, close the studio, run <code>./start.sh</code> and connect your Google
+          account. You need a paid Google plan that includes Colab compute units.
         </p>
       </>
     );
@@ -129,7 +128,7 @@ function NotConnected({ problem }: { problem: string | null }) {
       {problem && <Notice tone="problem" title={problem} />}
       <ol className="grid gap-3">
         <Instruction number={1}>
-          In a terminal, run <Command>colab sessions</Command> and follow the sign-in link.
+          In a terminal, run <Command>uv run unspent connect</Command> and follow the questions.
         </Instruction>
         <Instruction number={2}>Come back here and choose “Check again”.</Instruction>
       </ol>

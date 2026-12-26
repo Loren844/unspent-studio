@@ -86,7 +86,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   } catch {
     throw new ApiError(
       "The studio is not answering.",
-      "Check that `unspent ui` is still running in your terminal.",
+      "Check that the studio still runs in your terminal, or start it again with `./start.sh`.",
       "Unreachable",
     );
   }
