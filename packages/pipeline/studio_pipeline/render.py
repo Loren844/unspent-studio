@@ -239,6 +239,7 @@ class RenderBatch:
             media_seconds=probe(partial).seconds,
             compute_seconds=status.compute_seconds,
             units=round(status.compute_seconds / _SECONDS_PER_HOUR * rate, 4),
+            simulated=self._provider.simulated,
         )
         # In place under its final name first: from here on, the file cannot be lost.
         install_file(partial, folder, result.path, replaces=None)

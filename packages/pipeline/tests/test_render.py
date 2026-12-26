@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from studio_core.compute.base import Gpu, NothingToStopError, StopNotConfirmedError
-from studio_core.compute.fake import Faults
+from studio_core.compute.fake import FakeProvider, Faults
 from studio_core.errors import ApprovalError, ConflictError, NotReadyError
 from studio_core.media import ffmpeg
 from studio_core.schema import AssetState, ImageAsset, Review, SceneDraft
@@ -438,3 +438,20 @@ def test_the_voice_model_is_unloaded_before_encoding(
     monkeypatch.setattr("studio_pipeline.studio.assemble_short", encode)
     finish(studio, studio.start_assembly(project_id))
     assert loaded_while_encoding == [False]
+
+
+def test_a_simulated_picture_never_becomes_a_paid_clip(
+    make_studio: MakeStudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_id = ready_for_videos(make_studio(), scenes=2)
+
+    monkeypatch.setattr(FakeProvider, "simulated", False)
+    real = make_studio()
+    with pytest.raises(NotReadyError, match="not approved yet: scene 1, 2"):
+        real.quote(project_id, VIDEOS)
+    # The placeholder files are still on disk, and must not be taken for finished renders.
+    assert real.quote(project_id, KEYFRAMES).scene_ids == ("s1", "s2")
+    assert finish(real, render(real, project_id, KEYFRAMES)).state is JobState.DONE
+    image = real.store.load(project_id).project.scenes[0].image
+    assert not image.simulated
+    assert image.review is Review.PENDING

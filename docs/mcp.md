@@ -21,7 +21,7 @@ claude mcp add unspent-studio -- uv run unspent mcp
 }
 ```
 
-To try it without spending anything, set `UNSPENT_PROVIDER=simulated` in the server's environment.
+To try it without spending anything, set `UNSPENT_PROVIDER=simulated` in the server's environment. Its placeholder pictures and clips never count as real ones: once on Colab, those scenes are pending again.
 
 Then ask for something like: *Make a 35 second video about why tide pools are worth a second look.*
 

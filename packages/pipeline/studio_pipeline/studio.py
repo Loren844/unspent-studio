@@ -85,7 +85,7 @@ class Studio:
     ) -> None:
         self.settings = settings
         self.provider = provider
-        self.store = ProjectStore(settings.projects)
+        self.store = ProjectStore(settings.projects, keep_simulated=provider.simulated)
         self.voices = VoiceLibrary(settings.voices)
         self._engines = engines
         self._transcriber = transcriber
@@ -195,6 +195,14 @@ class Studio:
         engine = VoiceEngineId.CLONE if cloned else VoiceEngineId.KOKORO
         return VoiceConfig(engine=engine, voice=voice_id, speed=speed)
 
+    def adjust_voice(
+        self, current: VoiceConfig, voice_id: str | None, speed: float | None
+    ) -> VoiceConfig:
+        """Change the voice, its speed or both. What is left out stays the same."""
+        if voice_id is not None:
+            return self.find_voice(voice_id, speed or current.speed)
+        return current.model_copy(update={"speed": speed or current.speed})
+
     def _check_voice(self, voice: VoiceConfig, language: Language) -> None:
         if voice.engine is VoiceEngineId.CLONE:
             self.voices.get(voice.voice)
@@ -231,7 +239,7 @@ class Studio:
         return self.provider.account()
 
     def quote(self, project_id: str, kind: RenderKind, gpu: Gpu | None = None) -> Quote:
-        recover_unrecorded(self.store, project_id)
+        recover_unrecorded(self.store, project_id, simulated=self.provider.simulated)
         loaded = self.store.load(project_id)
         tasks = build_tasks(loaded.project, loaded.root, kind)
         require_tasks(loaded.project, tasks, kind)

@@ -97,6 +97,8 @@ class Asset(Model):
     error: str | None = None
     compute_seconds: Annotated[float, Field(ge=0)] = 0.0
     units: Annotated[float, Field(ge=0)] = 0.0
+    simulated: bool = False
+    """A placeholder made without a GPU. It never counts as a real render."""
 
 
 class TimedAsset(Asset):

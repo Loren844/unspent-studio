@@ -5,7 +5,7 @@ but never recorded, because the disk filled up or `project.json` was unreadable 
 therefore still recognized later and is not paid for twice.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from studio_core.errors import StudioError
@@ -24,10 +24,14 @@ class Result:
     media_seconds: float
     compute_seconds: float = 0.0
     units: float = 0.0
+    simulated: bool = False
 
     @property
     def path(self) -> str:
-        return _result_path(self.scene_id, self.fingerprint, is_image=self.is_image)
+        """Placeholders have their own names, so that one is never recovered as a real render."""
+        name = f"image-{self.fingerprint}.png" if self.is_image else f"video-{self.fingerprint}.mp4"
+        prefix = "simulated-" if self.simulated else ""
+        return f"assets/{self.scene_id}/{prefix}{name}"
 
 
 def expected_fingerprint(project: Project, scene_id: str, *, is_image: bool) -> str | None:
@@ -53,13 +57,14 @@ def attach(project: Project, folder: Path, result: Result) -> None:
     asset.error = None
     asset.compute_seconds = round(result.compute_seconds, 1)
     asset.units = result.units
+    asset.simulated = result.simulated
     if result.is_image:
         scene.image.review = Review.PENDING
     else:
         scene.video.media_seconds = round(result.media_seconds, 3)
 
 
-def recover_unrecorded(store: ProjectStore, project_id: str) -> None:
+def recover_unrecorded(store: ProjectStore, project_id: str, *, simulated: bool) -> None:
     """Attach finished files that no scene refers to yet."""
     loaded = store.load(project_id)
     project, folder = loaded.project, loaded.root
@@ -71,7 +76,12 @@ def recover_unrecorded(store: ProjectStore, project_id: str) -> None:
         found += [
             result
             for scene in scenes
-            if (result := _finished_file(project, folder, scene, is_image=is_image)) is not None
+            if (
+                result := _finished_file(
+                    project, folder, scene, is_image=is_image, simulated=simulated
+                )
+            )
+            is not None
         ]
     if found:
 
@@ -83,20 +93,16 @@ def recover_unrecorded(store: ProjectStore, project_id: str) -> None:
 
 
 def _finished_file(
-    project: Project, folder: Path, scene: Scene, *, is_image: bool
+    project: Project, folder: Path, scene: Scene, *, is_image: bool, simulated: bool
 ) -> Result | None:
     fingerprint = expected_fingerprint(project, scene.id, is_image=is_image)
     if fingerprint is None:
         return None
-    path = folder / _result_path(scene.id, fingerprint, is_image=is_image)
+    result = Result(scene.id, is_image, fingerprint, media_seconds=0, simulated=simulated)
+    path = folder / result.path
     if not path.is_file():
         return None
     try:
-        return Result(scene.id, is_image, fingerprint, media_seconds=probe(path).seconds)
+        return replace(result, media_seconds=probe(path).seconds)
     except StudioError:
         return None
-
-
-def _result_path(scene_id: str, fingerprint: str, *, is_image: bool) -> str:
-    name = f"image-{fingerprint}.png" if is_image else f"video-{fingerprint}.mp4"
-    return f"assets/{scene_id}/{name}"

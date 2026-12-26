@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from studio_core.errors import ConflictError, InvalidProjectError, NotFoundError
-from studio_core.schema import AssetState, Project
+from studio_core.schema import AssetState, Project, Review
 from studio_core.store import LoadedProject, ProjectStore, slugify, write_atomic
 
 
@@ -211,3 +211,23 @@ def test_asset_paths_cannot_leave_the_project(
 def test_unknown_projects_are_reported(store: ProjectStore, project_id: str) -> None:
     with pytest.raises(NotFoundError):
         store.load(project_id)
+
+
+def test_placeholders_are_pending_again_for_a_real_provider(
+    store: ProjectStore, finished: LoadedProject
+) -> None:
+    def simulate(project: Project) -> None:
+        project.scenes[0].image.simulated = True
+        project.scenes[0].video.simulated = True
+        project.scenes[1].video.simulated = True
+
+    project_id = finished.project.id
+    assert store.update(project_id, simulate).project.export.state is AssetState.DONE
+
+    real = ProjectStore(store.root, keep_simulated=False).load(project_id).project
+    assert [scene.voice.state for scene in real.scenes] == [AssetState.DONE] * 3
+    pending, done = AssetState.PENDING, AssetState.DONE
+    assert [scene.image.state for scene in real.scenes] == [pending, done, done]
+    assert real.scenes[0].image.review is Review.PENDING
+    assert [scene.video.state for scene in real.scenes] == [pending, pending, done]
+    assert real.export.state is pending

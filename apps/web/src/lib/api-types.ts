@@ -34,6 +34,8 @@ export interface Asset {
   error: string | null;
   compute_seconds: number;
   units: number;
+  /** A placeholder made without a GPU. */
+  simulated: boolean;
 }
 
 export interface TimedAsset extends Asset {

@@ -89,8 +89,9 @@ def slugify(title: str) -> str:
 
 
 class ProjectStore:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, *, keep_simulated: bool = True) -> None:
         self.root = root
+        self._keep_simulated = keep_simulated
 
     def folder(self, project_id: str) -> Path:
         folder = self.root / project_id
@@ -181,7 +182,7 @@ class ProjectStore:
     def _change(self, current: LoadedProject, change: Callable[[Project], None]) -> LoadedProject:
         before = current.project.model_dump()
         change(current.project)
-        reconcile(current.project, current.root)
+        reconcile(current.project, current.root, keep_simulated=self._keep_simulated)
         if current.project.model_dump() == before:
             return current
         etag = self._write(current.root, current.project, replacing=current.etag)
@@ -201,7 +202,7 @@ class ProjectStore:
             )
         before = project.model_dump()
         project, warnings = self._merge_outdated_copy(folder, data, project)
-        reconcile(project, folder)
+        reconcile(project, folder, keep_simulated=self._keep_simulated)
         etag = _etag(data)
         if project.model_dump() != before:
             etag = self._write(folder, project, replacing=etag)

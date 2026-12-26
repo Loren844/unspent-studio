@@ -10,6 +10,7 @@ const asset = {
   error: null,
   compute_seconds: 0,
   units: 0,
+  simulated: false,
 };
 
 export function makeScene(order: number, changes: Partial<Scene> = {}): Scene {

@@ -30,14 +30,20 @@ def new_seed() -> int:
     return secrets.randbelow(2**32)
 
 
-def reconcile(project: Project, root: Path) -> None:
+def reconcile(project: Project, root: Path, *, keep_simulated: bool = True) -> None:
     """Reset every finished asset whose inputs changed or whose file is gone.
+
+    Without `keep_simulated`, placeholders are reset too: a real clip must not start from one.
 
     Order matters: a clip depends on its keyframe and narration, the export on every clip.
     """
     for scene in project.scenes:
         if _outdated(scene.voice, voice_fingerprint(project, scene), root):
             scene.voice = TimedAsset()
+        if scene.image.simulated and not keep_simulated:
+            scene.image = ImageAsset()
+        if scene.video.simulated and not keep_simulated:
+            scene.video = TimedAsset()
         if _outdated(scene.image, image_fingerprint(project, scene), root):
             scene.image = ImageAsset()
         if _clip_is_outdated(project, scene, root):
