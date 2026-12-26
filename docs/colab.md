@@ -53,6 +53,18 @@ Estimates start from reference values and are labeled as such. Google does not p
 
 You approve each render with a unit limit. The VM enforces it even if your computer is off.
 
+Measured on one account in December 2026, with Wan 2.2:
+
+| | L4 | A100 |
+|---|---|---|
+| Units per hour | 2.73 | 9.59 |
+| Preparing the VM, before the first picture | 2.5 min | - |
+| Preparing the VM, before the first clip | 4 to 9 min | 3 min |
+| One picture | 8 s | - |
+| One second of clip | 25 s at 480x832 | 28 s at 720x1280 |
+
+On an L4, the first clip of a session takes about 80 s more, while the model loads. An A100 gives sharper clips, but for the same length it costs about four times as much, and Colab often has none.
+
 ## LTX-2.5
 
 Its weights are behind a license you accept yourself:
