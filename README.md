@@ -41,7 +41,14 @@ Connect Google with `./start.sh` first, or [try it with placeholder pictures](do
 
 ## What it costs
 
-On a Colab L4, a short of 17 seconds with four scenes takes **0.7 to 1 unit** and 16 to 20 minutes, if you keep every first take. Clips use an A100 unless you choose the L4: they are sharper, and that short then takes about 2 units. Colab often has no A100, so the studio falls back to an L4. You see an estimate before each step, and [the measurements](docs/colab.md#cost) are detailed.
+| | Clips on an L4 | Clips on an A100 |
+|---|---|---|
+| A 30-second short | 0.9 to 1.5 units | 2.8 to 3.5 units |
+| **Finished video for 100 units** | **2,000 to 3,300 seconds** (33 to 55 min) | **840 to 1,050 seconds** (14 to 17 min) |
+
+These are estimates, computed from [speeds measured on real sessions](docs/colab.md#cost), for 30-second shorts where you keep every first take. Very short videos cost more per second: one of 12 seconds took 0.58 units and 15 minutes on an L4.
+
+Clips use an A100 unless you choose the L4. They are sharper, but Colab often has no A100, and the studio then falls back to an L4. The home page shows how much video your balance covers, and you see an estimate before each step.
 
 ## How it works
 

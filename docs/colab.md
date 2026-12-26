@@ -64,6 +64,8 @@ Measured on one account in December 2026, with Wan 2.2:
 
 On an L4, the first clip of a session takes about 80 s more, while the model loads. An A100 gives sharper clips, but for the same length it costs about four times as much, and Colab often has none.
 
+The home page and `uv run unspent account` turn your balance into seconds of video. They count whole 30-second shorts of seven scenes: one session for the pictures on an L4, then one for the clips. Second takes are not included. Before your first session, the count uses reference values, which are more cautious than the speeds above. That is the difference between the low and high figures in the README.
+
 ## LTX-2.5
 
 Its weights are behind a license you accept yourself:
