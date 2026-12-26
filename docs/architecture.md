@@ -53,7 +53,7 @@ Keyframes and clips use separate Colab sessions. Reviewing pictures takes a pers
 
 1. The batch stops the VM when it ends, fails, or is interrupted, then checks that `colab sessions` no longer lists it.
 2. The session is written to disk before the VM is requested, under a name the studio chose, so another process can stop it after a crash, even one that happened while Colab was creating the VM. `unspent stop` does this by hand.
-3. A watchdog **on the VM** holds a lease, renewed through the tunnel. After five minutes without news (ten while the VM is being set up), the VM releases itself. This covers a crashed or sleeping computer and a lost network.
+3. A watchdog **on the VM** holds a lease, renewed through the tunnel. After five minutes without news (ten until the connection to your computer is open), the VM releases itself. This covers a crashed or sleeping computer and a lost network.
 4. The watchdog also has a hard limit, computed from the approved units and the hourly rate Colab reports. If other sessions are open, Colab only reports the total, and the studio uses that higher figure.
 5. A stop that cannot be confirmed is shown as a failure, never as a success, and nothing else starts until the VM is accounted for.
 

@@ -15,6 +15,7 @@ The code of this repository is MIT. It contains no model weights: they are downl
 | eSpeak NG, through kokoro-onnx | Pronunciation | GPL-3.0 |
 | FFmpeg | Assembly | LGPL or GPL, depending on your build |
 | Poppins | Captions | SIL Open Font License 1.1, bundled with its license |
+| Archivo | Web interface | SIL Open Font License 1.1, installed as a package |
 
 ComfyUI, FFmpeg and eSpeak NG are installed separately and are not redistributed here.
 
