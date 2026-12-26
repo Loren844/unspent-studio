@@ -26,7 +26,8 @@ test("a video is made from the browser", async ({ page }) => {
   await test.step("record the narration", async () => {
     await page.getByRole("link", { name: "Render", exact: true }).click();
     await page.getByRole("button", { name: "Record 2 scenes" }).click();
-    await expect(step(page, "Record the narration")).toContainText("Done");
+    // The first recording also loads the speech model.
+    await expect(step(page, "Record the narration")).toContainText("Done", { timeout: 60_000 });
   });
 
   await test.step("approve the cost of the keyframes", async () => {
