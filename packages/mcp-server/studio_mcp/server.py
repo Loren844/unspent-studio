@@ -144,18 +144,16 @@ def _add_project_tools(server: MCPServer, studio: Studio) -> None:
         language: Language | None = None,
         captions: CaptionStyle | None = None,
         voice: str | None = None,
-        speed: Annotated[float, Field(ge=0.7, le=1.4)] = 1.0,
+        speed: Annotated[float | None, Field(ge=0.7, le=1.4)] = None,
     ) -> ProjectView:
         """Change the look, language, captions or voice. Leave out what stays the same.
 
         A wrong voice id returns the list of voices available for the language.
         """
-        settings = ProjectSettings(
-            preset=preset,
-            language=language,
-            captions=captions,
-            voice=studio.find_voice(voice, speed) if voice else None,
-        )
+        settings = ProjectSettings(preset=preset, language=language, captions=captions)
+        if voice is not None or speed is not None:
+            current = studio.store.load(project_id).project.voice
+            settings.voice = studio.adjust_voice(current, voice, speed)
         return ProjectView.of(studio.edit(project_id, version, settings=settings))
 
 

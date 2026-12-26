@@ -3,11 +3,11 @@
 import json
 import os
 import signal
+import socket
 import threading
 import webbrowser
 from dataclasses import replace
 from pathlib import Path
-from socket import socket
 from types import FrameType
 from typing import Annotated
 
@@ -59,7 +59,9 @@ OpenNotebook = Annotated[
         "--open-notebook", help="Use the GPU you opened on the Colab page, and stop it at the end."
     ),
 ]
-GpuChoice = Annotated[Gpu | None, typer.Option(help="Default: the cheapest that fits the models.")]
+GpuChoice = Annotated[
+    Gpu | None, typer.Option(help="Default: L4 for keyframes, A100 for Wan clips.")
+]
 
 
 @app.command()
@@ -168,11 +170,8 @@ def settings(
     with open_studio() as studio:
         loaded = studio.store.load(project_id)
         changes = ProjectSettings(title=title, language=language, preset=preset, captions=captions)
-        current = loaded.project.voice
-        if voice is not None:
-            changes.voice = studio.find_voice(voice, speed or current.speed)
-        elif speed is not None:
-            changes.voice = current.model_copy(update={"speed": speed})
+        if voice is not None or speed is not None:
+            changes.voice = studio.adjust_voice(loaded.project.voice, voice, speed)
         studio.edit(project_id, loaded.etag, settings=changes)
         console.print("Saved.")
 
@@ -359,6 +358,19 @@ def doctor() -> None:
             raise typer.Exit(1)
 
 
+def _require_free_port(port: int) -> None:
+    with socket.socket() as probe:
+        # As the server does: a port that was just released is free.
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError as error:
+            raise StudioError(
+                f"Port {port} is already in use.",
+                hint=f"Close the other studio, or add `--port {port + 1}`.",
+            ) from error
+
+
 @app.command()
 def ui(
     port: Annotated[int, typer.Option(min=1024, max=65535)] = 8420,
@@ -371,6 +383,7 @@ def ui(
                 "The web interface is not built.",
                 hint="Run `pnpm -C apps/web install` and `pnpm -C apps/web build`.",
             )
+        _require_free_port(port)
         url = f"http://localhost:{port}"
         console.print(f"Unspent Studio runs on {url}. Press Ctrl+C to stop it.")
         if browser:
@@ -434,7 +447,7 @@ def _export(studio: Studio, project_id: str) -> None:
 class _Server(uvicorn.Server):
     """Ends in order however often it is told to. The default drops connections the second time."""
 
-    def run(self, sockets: list[socket] | None = None) -> None:
+    def run(self, sockets: list[socket.socket] | None = None) -> None:
         signal.signal(signal.SIGHUP, self.handle_exit)
         super().run(sockets)
 

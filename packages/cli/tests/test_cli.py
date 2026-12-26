@@ -1,6 +1,7 @@
 import json
 import re
 import signal
+import socket
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -206,3 +207,16 @@ def test_a_scene_too_long_for_a_clip_is_announced_before_its_keyframe(
     recording.touch()
     ProjectStore(tmp_path / "projects").update("tide-pools", record)
     assert "Scene 1 is too long" in run("show", "tide-pools")
+
+
+def test_a_busy_port_is_explained_before_the_studio_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("studio_cli.main.WEB_BUILD", tmp_path)
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        port = other.getsockname()[1]
+        output = run("ui", "--no-browser", f"--port={port}", code=1)
+    assert f"Port {port} is already in use" in output
+    assert "runs on" not in output

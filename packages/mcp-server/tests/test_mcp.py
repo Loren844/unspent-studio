@@ -229,3 +229,25 @@ def test_every_tool_is_described_and_the_injected_decision_is_hidden(studio: Stu
     tools = asyncio.run(scenario())
     assert all(tool.description for tool in tools)
     assert "decision" not in json.dumps([tool.input_schema for tool in tools])
+
+
+def test_the_voice_and_its_speed_change_independently(studio: Studio) -> None:
+    async def scenario() -> list[tuple[str, float]]:
+        async with connect(studio, None, "auto") as assistant:
+            await assistant.write_project()
+            seen = []
+            for change in ({"speed": 1.3}, {"voice": "am-michael"}, {"captions": "off"}):
+                project = await assistant.call("get_project", project_id="tide-pools")
+                await assistant.call(
+                    "update_settings",
+                    project_id="tide-pools",
+                    version=project["version"],
+                    **change,
+                )
+                voice = studio.store.load("tide-pools").project.voice
+                seen.append((voice.voice, voice.speed))
+            return seen
+
+    first, *others = asyncio.run(scenario())
+    assert first[1] == 1.3
+    assert others == [("am-michael", 1.3)] * 2
