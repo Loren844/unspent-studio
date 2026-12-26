@@ -2,11 +2,9 @@
 
 `unspent mcp` serves the studio over MCP on standard input and output. The assistant writes the script with the plan you already have, so no model API key is needed.
 
-**Claude Code**, from the repository folder:
+Run `./start.sh` once first, to connect your account.
 
-```bash
-claude mcp add unspent-studio -- uv run unspent mcp
-```
+**Claude Code**: open the repository folder and accept the `unspent-studio` server. It is declared in [`.mcp.json`](../.mcp.json).
 
 **Antigravity**, or any client with a JSON configuration:
 
@@ -15,7 +13,7 @@ claude mcp add unspent-studio -- uv run unspent mcp
   "mcpServers": {
     "unspent-studio": {
       "command": "uv",
-      "args": ["run", "--directory", "/path/to/unspent-studio", "unspent", "mcp"]
+      "args": ["run", "--quiet", "--no-dev", "--directory", "/path/to/unspent-studio", "unspent", "mcp"]
     }
   }
 }

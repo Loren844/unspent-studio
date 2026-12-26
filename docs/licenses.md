@@ -13,7 +13,7 @@ The code of this repository is MIT. It contains no model weights: they are downl
 | [faster-whisper base](https://huggingface.co/Systran/faster-whisper-base) | Caption timing | MIT |
 | [ComfyUI](https://github.com/Comfy-Org/ComfyUI) | Runs the image and video models on the VM | GPL-3.0 |
 | eSpeak NG, through kokoro-onnx | Pronunciation | GPL-3.0 |
-| FFmpeg | Assembly | LGPL or GPL, depending on your build |
+| FFmpeg | Assembly | LGPL or GPL, depending on your build. The one `start.sh` downloads when needed is GPL-3.0 |
 | Poppins | Captions | SIL Open Font License 1.1, bundled with its license |
 | Archivo | Web interface | SIL Open Font License 1.1, installed as a package |
 

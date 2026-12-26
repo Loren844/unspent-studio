@@ -1,44 +1,43 @@
+<div align="center">
+
 # Unspent Studio
 
-Turn the Colab compute units you already pay for into captioned vertical videos.
+**Turn the Colab compute units you already pay for into captioned vertical videos.**
 
 [![CI](https://github.com/upoulin/unspent-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/upoulin/unspent-studio/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-If you subscribe to a Google AI plan and feel a small sting every time its compute units go to waste, this is for you. You write the scenes, or let your assistant write them from a topic. You get a 1080x1920 short with a voice-over and word-by-word captions. Pictures and clips are rendered on a temporary Colab GPU; everything else runs on your computer.
-
 <a href="examples/README.md"><img src="docs/media/shorts.webp" width="100%" alt="Four shorts made with the studio: an anime train at night, a lighthouse keeper, a morning on Mars and a horror hallway"></a>
 
-<sub>Made with this studio, all prompts included: [examples](examples/README.md).</sub>
+<sub>Made with this studio, all prompts included: <a href="examples/README.md">examples</a>.</sub>
 
-## Try it without an account
+</div>
 
-The demo makes a complete video with placeholder pictures. It needs [uv](https://docs.astral.sh/uv/) and FFmpeg, and downloads about 290 MB of speech models the first time.
+Give it a topic. Your assistant writes the scenes, or you do. The studio records the voice, renders pictures and clips on a temporary Colab GPU, and edits a 1080x1920 short with word-by-word captions. You approve every picture and every cost.
+
+## Quick start
 
 ```bash
 git clone https://github.com/upoulin/unspent-studio.git
 cd unspent-studio
-uv sync
-uv run unspent demo
+./start.sh
 ```
 
-The project stays in `projects/`. Once you are connected to Colab, its placeholder scenes are pending again, ready to be rendered for real.
+That is all. The first start installs what is missing, asks you to sign in to Google, and opens the studio in your browser. Once connected, it opens right away.
 
-## Make a real one
-
-You need a Colab balance with compute units, and a Google Cloud project, which costs nothing. The free tier of Colab is not supported. [Colab setup](docs/colab.md) explains both.
-
-```bash
-pnpm -C apps/web install && pnpm -C apps/web build   # once, needs Node.js 22+ and pnpm
-uv run colab sessions                                # signs in to Google
-uv run unspent connect YOUR_GOOGLE_CLOUD_PROJECT     # lets the studio get GPUs on its own
-uv run unspent doctor                                # checks your setup
-uv run unspent ui                                    # opens the studio
-```
-
-Prefer an assistant? [Connect Claude Code, Antigravity or any MCP client](docs/mcp.md) and ask for a video. Prefer a terminal? `uv run unspent --help` covers every step.
+- **Just looking?** Answer no to the sign-in. The whole studio works in the browser, with placeholder pictures and nothing to pay.
+- **For real videos,** you need a paid Google plan with Colab compute units. The free tier is not supported.
+- **Systems:** tested on Linux. macOS, and Windows through [WSL2](https://learn.microsoft.com/windows/wsl/install), should work but have not been tested yet.
 
 ![The storyboard editor, with a keyframe waiting for approval](docs/media/storyboard.jpg)
+
+## Let your assistant do it
+
+Open this folder in Claude Code and accept the `unspent-studio` server it finds. Then ask:
+
+> Make a 30 second video about why tide pools are worth a second look.
+
+Connect Google with `./start.sh` first, or [try it with placeholder pictures](docs/mcp.md). It writes the script with the plan you already have, so there is no model API key. It still asks you before spending units. [Antigravity and other MCP clients](docs/mcp.md) work too, and so does the terminal: `uv run unspent --help`.
 
 ## What it costs
 
@@ -64,7 +63,6 @@ The details are in [the architecture](docs/architecture.md).
 
 - Colab does not guarantee GPUs. When no A100 is available, clips are rendered on an L4 at a lower resolution.
 - Each session starts by downloading 16 to 40 GB of models on the VM, which takes part of the units. Rendering all scenes in one batch is cheaper.
-- Developed and tested on Linux. macOS, and Windows through WSL2, should work but have not been tested.
 - Real renders were done with FLUX.2 klein, Wan 2.2 and Kokoro. LTX-2.5 and voice cloning are covered by automated tests only.
 - Six languages: English, Spanish, French, Hindi, Italian and Portuguese.
 - It does not publish videos for you.

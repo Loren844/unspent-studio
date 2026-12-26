@@ -2,26 +2,25 @@
 
 Rendering uses Google Colab compute units. You need a paid Colab balance, for example from a Google AI plan that includes units. The free tier does not allow this kind of session, and the studio refuses to start without a positive balance.
 
+`./start.sh` does everything on this page the first time. To do it again, or without the web interface:
+
+```bash
+uv run unspent connect    # signs in to Google, then lets you choose a project
+uv run unspent connect --sign-in    # changes the Google account
+uv run unspent account    # shows your balance and running sessions
+```
+
 ## Sign in
 
-```bash
-uv run colab sessions    # opens the Google sign-in the first time
-uv run unspent account   # shows your balance and running sessions
-```
+The link opens the sign-in of Google's official `colab` tool, and gives a code to paste back. The studio never sees your password. The resulting token stays in the keyring of your system. When there is none, as on many Linux servers and in WSL2, it is kept in `~/.config/colab-cli/token.json`, readable only by you.
 
-The studio uses the official `colab` command line tool, which keeps your sign-in in the keyring of your system. The studio never sees your password or that token.
+Google's page asks for more than Colab alone: the tool requests access to your Google Cloud projects, to the Drive files it creates, and to your name and e-mail address. The studio needs the Colab and Google Cloud permissions, and uses the second one to list your projects and enable the Colab API. It does not use Drive.
 
-A Linux server usually has no keyring. `colab` then warns that it could not save the token, and asks you to sign in again at every command, which the studio cannot do for you. Set up a keyring that works without a desktop session first; the [keyring documentation](https://keyring.readthedocs.io/en/latest/#using-keyring-on-headless-linux-systems) explains how.
+To sign out, run `uv run colab logout`. You can also withdraw the access itself among the [connections of your Google account](https://myaccount.google.com/connections).
 
-## Connect the Colab API
+## Google Cloud project
 
-Do this once. It lets the studio get a GPU on its own, and know at once when Colab has none:
-
-```bash
-uv run unspent connect YOUR_PROJECT_ID
-```
-
-`YOUR_PROJECT_ID` is the ID of a Google Cloud project you own, which can differ from its name. The [project list](https://console.cloud.google.com/cloud-resource-manager) shows both. [Create one](https://console.cloud.google.com/projectcreate) if you have none. No billing account is needed. The command enables the Colab API in that project and changes nothing else in it.
+Colab counts GPU requests against a Google Cloud project, so the studio asks which one to use. Any project you own works. [Create one](https://console.cloud.google.com/projectcreate) if you have none: it costs nothing and needs no billing account. The studio enables the Colab API in it and changes nothing else.
 
 Without this step, the studio asks for GPUs the way the `colab` tool does. That often fails, even when the Colab page has GPUs to offer. You can then open the GPU yourself: connect a notebook to it on the [Colab page](https://colab.research.google.com), and add `--open-notebook` to `unspent keyframes` or `unspent videos`. The studio takes that session over and releases it at the end. If a request just failed, wait 10 minutes first: see [Other notebooks](#other-notebooks).
 

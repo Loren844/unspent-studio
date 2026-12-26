@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "unspent-studio": {
+      "command": "uv",
+      "args": ["run", "--quiet", "--no-dev", "unspent", "mcp"]
+    }
+  }
+}

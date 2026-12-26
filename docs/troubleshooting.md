@@ -6,7 +6,7 @@ Start with `uv run unspent doctor`. It checks FFmpeg, SSH, disk space and your C
 Run `uv run unspent stop`. If it still fails, run `uv run colab sessions`, then `uv run colab stop -s NAME`. The VM also releases itself after a few minutes without contact.
 
 **"Colab has no A100 for this account right now"**
-GPUs are not guaranteed, even on a paid plan, and an L4 can be missing too. This costs nothing. Try again later: the wait can be a few minutes or much longer. If you have not run `uv run unspent connect` yet, do it first: [it makes requests more reliable](colab.md#connect-the-colab-api).
+GPUs are not guaranteed, even on a paid plan, and an L4 can be missing too. This costs nothing. Try again later: the wait can be a few minutes or much longer. If you have not run `uv run unspent connect` yet, do it first: [it makes requests more reliable](colab.md#google-cloud-project).
 
 **"The work changed since this cost was approved"**
 Someone edited the storyboard after the estimate. Ask for a new one.
@@ -15,7 +15,7 @@ Someone edited the storyboard after the estimate. Ask for a new one.
 Run the same command again. Finished scenes are kept.
 
 **"This build cannot draw captions"**
-Your FFmpeg lacks libass. On macOS, `brew install ffmpeg-full` and follow the PATH note it prints; on Debian or Ubuntu, `apt install ffmpeg`.
+Your FFmpeg lacks libass. Run `./start.sh`: it downloads a complete build for the studio and leaves yours alone.
 
 **Captions are slightly early or late**
 Words are timed by a small speech model. The text always comes from your script. If the recording cannot be matched to it, words are spread evenly instead.
@@ -27,4 +27,7 @@ Qwen3-TTS runs on your processor and needs about 4 GB of free memory. Kokoro voi
 Use WSL2 and run every command inside it. Keep the repository in the Linux file system, not under `/mnt/c`.
 
 **Remove everything**
-Delete the repository, `~/.cache/unspent-studio` (speech models) and `~/.local/state/unspent-studio` (SSH key, measurements).
+Delete the repository, `~/.cache/unspent-studio` (speech models, FFmpeg) and `~/.local/state/unspent-studio` (SSH key, measurements). To remove the Google sign-in too, see [Sign in](colab.md#sign-in).
+
+**Google does not accept the sign-in**
+Run `uv run unspent connect --sign-in`, tick every permission and copy the whole code.
