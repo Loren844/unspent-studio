@@ -4,6 +4,8 @@ Made with this studio: open models on Colab, a local voice, no editing by hand. 
 
 | Video | Look | Length |
 |---|---|---|
+| [The Night Shift](the-night-shift/the-night-shift.mp4) | Cinematic | 20.5 s |
+| [The Way Down](the-way-down/the-way-down.mp4) | Cinematic | 23.1 s |
 | [The Last Lighthouse](the-last-lighthouse/the-last-lighthouse.mp4) | Cinematic | 30.8 s |
 | [The Midnight Train](the-midnight-train/the-midnight-train.mp4) | Anime | 17.6 s |
 | [Morning on Mars](morning-on-mars/morning-on-mars.mp4) | Immersive POV | 14.9 s |
@@ -11,7 +13,9 @@ Made with this studio: open models on Colab, a local voice, no editing by hand. 
 
 Each folder has the `project.json` behind the video, with every prompt and seed, and what each file took to render.
 
-The clips come from an L4, except the first three of The Last Lighthouse, which come from an A100.
+The clips of The Night Shift and the first three of The Last Lighthouse come from an A100. All the others come from an L4.
+
+The Night Shift used 2.3 units and The Way Down 1.1, with one and two pictures made again.
 
 ## Start from one
 

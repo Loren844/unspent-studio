@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "revision": 43,
+  "id": "the-way-down",
+  "title": "The way down",
+  "topic": "A descent to the bottom of the Mariana Trench",
+  "language": "en",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "preset": "cinematic",
+  "voice": {
+    "engine": "kokoro",
+    "voice": "am-onyx",
+    "speed": 1.0
+  },
+  "music": null,
+  "captions": "clean",
+  "created_at": "2026-12-23T23:35:04Z",
+  "updated_at": "2026-12-24T00:36:50Z",
+  "scenes": [
+    {
+      "id": "s1",
+      "order": 1,
+      "narration": "Sink below two hundred meters, and the sunlight starts to die.",
+      "image_prompt": "Looking up from deep underwater at a tiny lone diver silhouette far above, one fading shaft of sunlight piercing endless dark blue water, immense sense of scale, vertical composition",
+      "motion_prompt": "The diver sinks slowly, the shaft of light shimmers and fades",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 2940218180,
+      "voice": {
+        "state": "done",
+        "path": "assets/s1/voice-89c5a38cc550d0f2.wav",
+        "fingerprint": "89c5a38cc550d0f2",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 4.219
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s1/image-c2f01ef4150ac812.png",
+        "fingerprint": "c2f01ef4150ac812",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 15.5,
+        "units": 0.0118,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s1/video-207d588a8812fa2b.mp4",
+        "fingerprint": "207d588a8812fa2b",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 193.5,
+        "units": 0.1467,
+        "simulated": false,
+        "media_seconds": 4.531
+      }
+    },
+    {
+      "id": "s2",
+      "order": 2,
+      "narration": "At a thousand meters, the only light is alive.",
+      "image_prompt": "A giant translucent jellyfish glowing electric blue and violet in pitch black water, long trailing luminous tentacles filling the tall frame, tiny glowing plankton around it",
+      "motion_prompt": "The jellyfish pulses once and drifts upward, its tentacles rippling with light",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 2020516055,
+      "voice": {
+        "state": "done",
+        "path": "assets/s2/voice-c1ba1883232cb633.wav",
+        "fingerprint": "c1ba1883232cb633",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 3.539
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s2/image-eebe997239473fdb.png",
+        "fingerprint": "eebe997239473fdb",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.0,
+        "units": 0.006,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s2/video-f74168c731deae4e.mp4",
+        "fingerprint": "f74168c731deae4e",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 101.8,
+        "units": 0.0772,
+        "simulated": false,
+        "media_seconds": 4.031
+      }
+    },
+    {
+      "id": "s3",
+      "order": 3,
+      "narration": "Near four thousand, you pass the depth where the Titanic rests.",
+      "image_prompt": "The bow of a huge sunken ocean liner covered in rust and hanging icicles of rust, towering on the black seabed, lit by the single headlight of a tiny submersible in front of it",
+      "motion_prompt": "The small submersible glides slowly toward the bow, its beam sweeping across the rusted hull, particles drifting",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 4975696,
+      "voice": {
+        "state": "done",
+        "path": "assets/s3/voice-f5b9c65b9cd9f99c.wav",
+        "fingerprint": "f5b9c65b9cd9f99c",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 4.187
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s3/image-40348437f9f07c7b.png",
+        "fingerprint": "40348437f9f07c7b",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.0,
+        "units": 0.006,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s3/video-8d3ad2c132dd1750.mp4",
+        "fingerprint": "8d3ad2c132dd1750",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 118.0,
+        "units": 0.0895,
+        "simulated": false,
+        "media_seconds": 4.531
+      }
+    },
+    {
+      "id": "s4",
+      "order": 4,
+      "narration": "Below eighty-four hundred meters, no fish has ever been filmed.",
+      "image_prompt": "Pitch black deep ocean trench at night, two gigantic rock walls barely visible, a tiny yellow submersible seen from far away with one warm headlight lighting a small patch of the nearest wall, pure black water above and between the walls, no light from the surface, no sky",
+      "motion_prompt": "The submersible sinks slowly between the walls, its light sliding over the rock",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 3931808370,
+      "voice": {
+        "state": "done",
+        "path": "assets/s4/voice-fe62e25bee243299.wav",
+        "fingerprint": "fe62e25bee243299",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 4.457
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s4/image-3fb1c9f1b020ceaa.png",
+        "fingerprint": "3fb1c9f1b020ceaa",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 15.6,
+        "units": 0.0119,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s4/video-386ad7271eebcd52.mp4",
+        "fingerprint": "386ad7271eebcd52",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 126.4,
+        "units": 0.0958,
+        "simulated": false,
+        "media_seconds": 4.781
+      }
+    },
+    {
+      "id": "s5",
+      "order": 5,
+      "narration": "And at the very bottom, nearly eleven thousand meters down, something still moves.",
+      "image_prompt": "Extreme macro photo of a ghostly white deep sea amphipod, a shrimp-like crustacean with long antennae and many legs, filling half of the frame in sharp focus, standing on smooth grey mud, pitch black water behind it, lit by one cold white lamp",
+      "motion_prompt": "The amphipod crawls forward through the light and kicks up a small cloud of silt",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 3504135363,
+      "voice": {
+        "state": "done",
+        "path": "assets/s5/voice-729dc6aeb911fc6d.wav",
+        "fingerprint": "729dc6aeb911fc6d",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 4.967
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s5/image-9faa6cd3ac5f0c29.png",
+        "fingerprint": "9faa6cd3ac5f0c29",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 7.9,
+        "units": 0.006,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s5/video-e787415733b33508.mp4",
+        "fingerprint": "e787415733b33508",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 135.0,
+        "units": 0.1024,
+        "simulated": false,
+        "media_seconds": 5.031
+      }
+    }
+  ],
+  "export": {
+    "state": "done",
+    "path": "exports/the-way-down-ce82d07efdc95472.mp4",
+    "fingerprint": "ce82d07efdc95472",
+    "attempts": 0,
+    "error": null,
+    "compute_seconds": 0.0,
+    "units": 0.0,
+    "simulated": false,
+    "media_seconds": 23.133
+  }
+}

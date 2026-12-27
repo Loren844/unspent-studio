@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "revision": 43,
+  "id": "the-night-shift",
+  "title": "The night shift",
+  "topic": "The tiny workers who run a bakery at night",
+  "language": "en",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "preset": "cinematic",
+  "voice": {
+    "engine": "kokoro",
+    "voice": "bm-george",
+    "speed": 1.0
+  },
+  "music": null,
+  "captions": "clean",
+  "created_at": "2026-12-23T23:35:07Z",
+  "updated_at": "2026-12-24T00:35:03Z",
+  "scenes": [
+    {
+      "id": "s1",
+      "order": 1,
+      "narration": "At three in the morning, the bakery opens for its real workers.",
+      "image_prompt": "Macro photo of a dark bakery counter at night, dozens of tiny workers one centimeter tall in white overalls and yellow helmets walking in line between giant loaves of bread, warm work lights, tilt-shift depth of field",
+      "motion_prompt": "The tiny workers march forward in line, their little lamps swinging",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 3987769413,
+      "voice": {
+        "state": "done",
+        "path": "assets/s1/voice-fb3d76fd1cc60caa.wav",
+        "fingerprint": "fb3d76fd1cc60caa",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 4.148
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s1/image-d4e3a41c95382c31.png",
+        "fingerprint": "d4e3a41c95382c31",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 15.1,
+        "units": 0.0114,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s1/video-8610c29bffa838de.mp4",
+        "fingerprint": "8610c29bffa838de",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 133.6,
+        "units": 0.3558,
+        "simulated": false,
+        "media_seconds": 4.531
+      }
+    },
+    {
+      "id": "s2",
+      "order": 2,
+      "narration": "They climb the croissants before the butter gets cold.",
+      "image_prompt": "Macro photo of tiny climbers with ropes and yellow helmets scaling a giant golden croissant, crisp flaky layers like cliffs, steam rising, warm side light",
+      "motion_prompt": "The tiny climbers pull themselves up the flaky layers, steam drifts past",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1947071820,
+      "voice": {
+        "state": "done",
+        "path": "assets/s2/voice-f327fc909a746ece.wav",
+        "fingerprint": "f327fc909a746ece",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 3.626
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s2/image-c5c1d8837b670bdb.png",
+        "fingerprint": "c5c1d8837b670bdb",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 7.9,
+        "units": 0.006,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s2/video-0efdaa264e70d60b.mp4",
+        "fingerprint": "0efdaa264e70d60b",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 106.2,
+        "units": 0.2828,
+        "simulated": false,
+        "media_seconds": 4.031
+      }
+    },
+    {
+      "id": "s3",
+      "order": 3,
+      "narration": "The chocolate arrives by crane, one drop at a time.",
+      "image_prompt": "Macro photo of a miniature yellow construction crane pouring glossy melted chocolate over a giant eclair, tiny workers in yellow helmets guiding it from below, warm light",
+      "motion_prompt": "Glossy chocolate flows slowly down from the crane and spreads over the pastry",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 2621320513,
+      "voice": {
+        "state": "done",
+        "path": "assets/s3/voice-cff1253d5c7e85e6.wav",
+        "fingerprint": "cff1253d5c7e85e6",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 3.903
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s3/image-b33407c40cd74ea1.png",
+        "fingerprint": "b33407c40cd74ea1",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 7.9,
+        "units": 0.006,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s3/video-498be091b9f1469d.mp4",
+        "fingerprint": "498be091b9f1469d",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 116.6,
+        "units": 0.3105,
+        "simulated": false,
+        "media_seconds": 4.281
+      }
+    },
+    {
+      "id": "s4",
+      "order": 4,
+      "narration": "When the sugar falls, everybody stops to watch the snow.",
+      "image_prompt": "Macro photo of tiny workers in yellow helmets standing among giant round doughnuts, looking up as powdered sugar falls like snow, dark background, golden backlight",
+      "motion_prompt": "Powdered sugar falls gently like snow, the tiny workers look up",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 3717186030,
+      "voice": {
+        "state": "done",
+        "path": "assets/s4/voice-c3a1a0b2a6b220a5.wav",
+        "fingerprint": "c3a1a0b2a6b220a5",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 3.7
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s4/image-f7944776a76102c1.png",
+        "fingerprint": "f7944776a76102c1",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 8.0,
+        "units": 0.006,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s4/video-2b9af399d0044fc4.mp4",
+        "fingerprint": "2b9af399d0044fc4",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 106.4,
+        "units": 0.2835,
+        "simulated": false,
+        "media_seconds": 4.031
+      }
+    },
+    {
+      "id": "s5",
+      "order": 5,
+      "narration": "At six, you buy breakfast, and miss the footprints.",
+      "image_prompt": "Overhead macro photo of a dark slate plate evenly dusted with white powdered sugar, one clear winding trail of tiny boot prints pressed into the sugar leading to a golden croissant at the top, soft morning window light, crisp shadows",
+      "motion_prompt": "Slow push in along the line of tiny footprints, morning light grows brighter",
+      "duration_seconds": null,
+      "image_model": "flux2-klein-4b",
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 2841677504,
+      "voice": {
+        "state": "done",
+        "path": "assets/s5/voice-384ddae6eb9726c0.wav",
+        "fingerprint": "384ddae6eb9726c0",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 3.36
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s5/image-b269a9ff3e90c99e.png",
+        "fingerprint": "b269a9ff3e90c99e",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 15.4,
+        "units": 0.0117,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s5/video-0c8907c5c36a23e5.mp4",
+        "fingerprint": "0c8907c5c36a23e5",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 94.6,
+        "units": 0.2519,
+        "simulated": false,
+        "media_seconds": 3.781
+      }
+    }
+  ],
+  "export": {
+    "state": "done",
+    "path": "exports/the-night-shift-872bbf12154b20c1.mp4",
+    "fingerprint": "872bbf12154b20c1",
+    "attempts": 0,
+    "error": null,
+    "compute_seconds": 0.0,
+    "units": 0.0,
+    "simulated": false,
+    "media_seconds": 20.5
+  }
+}
