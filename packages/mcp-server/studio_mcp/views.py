@@ -1,5 +1,6 @@
 """What the assistant sees: the useful part of a project, and the next thing to do."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -16,6 +17,7 @@ from studio_core.schema import (
 from studio_core.store import LoadedProject
 from studio_core.timing import is_too_long, longest_scene_seconds, scene_seconds
 from studio_pipeline.jobs import Job, JobKind, JobState
+from studio_pipeline.production import Production, ProductionState, VideoQuote
 from studio_pipeline.quotes import Quote, RenderKind
 
 
@@ -144,6 +146,71 @@ class JobView(BaseModel):
             error=job.error,
             units_used=session.units_used if session else None,
             machine_stopped=session.stopped if session else None,
+        )
+
+
+class VideoCostView(BaseModel):
+    quote_id: str
+    clips_gpu: str
+    pictures: int
+    clips: int
+    video_seconds: float
+    """Estimated from the text until the narration is recorded."""
+    minutes: float
+    units: float
+    suggested_max_units: float
+    basis: str
+    simulated: bool
+
+    @classmethod
+    def of(cls, quote: VideoQuote) -> "VideoCostView":
+        return cls(
+            quote_id=quote.id,
+            clips_gpu=quote.clips_gpu.value,
+            pictures=quote.pictures,
+            clips=quote.clips,
+            video_seconds=quote.seconds,
+            minutes=quote.minutes,
+            units=quote.units,
+            suggested_max_units=quote.suggested_max_units,
+            basis="earlier sessions of this user" if quote.measured else "reference values",
+            simulated=quote.simulated,
+        )
+
+
+class VideoView(BaseModel):
+    project_id: str
+    state: ProductionState
+    step: str
+    detail: str | None
+    step_progress: float | None
+    units_used: float
+    """An estimate from the time spent. Colab shows the exact balance."""
+    max_units: float
+    machine_stopped: bool | None
+    error: str | None
+    export_file: str | None
+
+    @classmethod
+    def of(cls, production: Production, loaded: LoadedProject, jobs: Sequence[Job]) -> "VideoView":
+        """`jobs` are those of this production, newest first."""
+        is_running = production.state is ProductionState.RUNNING
+        latest = jobs[0] if jobs else None
+        active = latest if is_running and latest and latest.state is JobState.RUNNING else None
+        sessions = [job.session for job in jobs if job.session]
+        in_progress = active.session.units_used if active and active.session else 0.0
+        export = loaded.project.export.path
+        return cls(
+            project_id=loaded.project.id,
+            state=production.state,
+            step=production.message,
+            detail=active.message if active else None,
+            step_progress=active.progress if active else None,
+            units_used=round(production.units_used + in_progress, 3),
+            max_units=production.max_units,
+            machine_stopped=all(item.stopped for item in sessions) if sessions else None,
+            error=production.error,
+            export_file=str(loaded.root / export) if export else None,
         )
 
 

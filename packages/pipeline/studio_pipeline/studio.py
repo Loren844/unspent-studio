@@ -44,6 +44,7 @@ from studio_pipeline.jobs import (
     JobKind,
     JobState,
     JobThread,
+    MachineBusyError,
     new_job,
 )
 from studio_pipeline.local_steps import (
@@ -52,6 +53,15 @@ from studio_pipeline.local_steps import (
     check_assembly,
     check_narration,
     record_narration,
+)
+from studio_pipeline.production import (
+    Production,
+    ProductionFiles,
+    ProductionState,
+    ProductionThread,
+    VideoQuote,
+    check_video_approval,
+    quote_video,
 )
 from studio_pipeline.quotes import (
     Approval,
@@ -68,10 +78,6 @@ from studio_pipeline.results import recover_unrecorded
 from studio_pipeline.settings import Settings
 
 logger = logging.getLogger(__name__)
-
-
-class MachineBusyError(NotReadyError):
-    """Another batch holds the machine."""
 
 
 class Studio:
@@ -92,6 +98,7 @@ class Studio:
         self._transcriber = transcriber
         self._poll_seconds = poll_seconds
         self._threads: dict[str, JobThread] = {}
+        self._productions: dict[str, ProductionThread] = {}
         self._start_lock = threading.Lock()
         self._stopper = ThreadPoolExecutor(thread_name_prefix="stop")
         self._stop_problem: str | None = None
@@ -155,7 +162,7 @@ class Studio:
             self._check_voice(project.voice, project.language)
 
     def delete_project(self, project_id: str) -> None:
-        if any(job.state is JobState.RUNNING for job in self.jobs(project_id)):
+        if self.is_busy(project_id):
             raise NotReadyError("A job is running for this project.", hint="Cancel it first.")
         self.store.delete(project_id)
 
@@ -313,6 +320,64 @@ class Studio:
 
         return self._launch(project_id, JobKind.ASSEMBLE, 1, work)
 
+    # Whole videos
+
+    def quote_video(self, project_id: str, gpu: Gpu | None = None) -> VideoQuote:
+        """What it takes to finish this video, narration and pictures included."""
+        recover_unrecorded(self.store, project_id, simulated=self.provider.simulated)
+        loaded = self.store.load(project_id)
+        return quote_video(self.provider, loaded.project, loaded.root, gpu)
+
+    def start_video(self, project_id: str, approval: Approval) -> Production:
+        """Do every missing step up to the export. Pictures are not shown to anyone first."""
+        check_video_approval(self.quote_video(project_id, approval.gpu), approval)
+        if any(job.state is JobState.RUNNING for job in self.jobs(project_id)):
+            raise NotReadyError(
+                "A job is already running for this project.",
+                hint="Wait for it to finish or cancel it.",
+            )
+        thread = ProductionThread(self, project_id, approval)
+        thread.start()
+        self._productions[project_id] = thread
+        return thread.production
+
+    def production(self, project_id: str) -> Production | None:
+        """The latest video made in one go, whichever process makes it."""
+        return ProductionFiles(self.store.folder(project_id)).read()
+
+    def cancel_everything(self, project_id: str) -> bool:
+        """Stop the video and the job in progress, in any process. False when there is none."""
+        is_making_video = self._is_making_video(project_id)
+        if is_making_video:
+            ProductionFiles(self.store.folder(project_id)).request_cancel()
+        running = [job for job in self.jobs(project_id) if job.state is JobState.RUNNING]
+        for job in running:
+            self.cancel(project_id, job.id)
+        return is_making_video or bool(running)
+
+    def is_busy(self, project_id: str) -> bool:
+        return self._is_making_video(project_id) or any(
+            job.state is JobState.RUNNING for job in self.jobs(project_id)
+        )
+
+    def _is_making_video(self, project_id: str) -> bool:
+        production = self.production(project_id)
+        return production is not None and production.state is ProductionState.RUNNING
+
+    # Running jobs
+
+    def failure(self, job: Job) -> Exception | None:
+        """Why a job started here failed."""
+        thread = self._threads.get(job.id)
+        return thread.failure if thread else None
+
+    def finish(self) -> None:
+        """Wait for everything started here."""
+        for production in self._productions.values():
+            production.join()
+        for thread in self._threads.values():
+            thread.join()
+
     def jobs(self, project_id: str) -> list[Job]:
         """Newest first. Jobs left behind by a dead process are closed on the way."""
         files = self._files(project_id)
@@ -339,8 +404,12 @@ class Studio:
 
         Returns why, for each machine that could not be confirmed as stopped.
         """
+        for production in self._productions.values():
+            production.request_cancel()
         for thread in self._threads.values():
             thread.cancel_if_running()
+        for production in self._productions.values():
+            production.join()
         for thread in self._threads.values():
             thread.finish()
         self._stopper.shutdown()

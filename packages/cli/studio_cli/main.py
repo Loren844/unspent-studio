@@ -4,7 +4,9 @@ import json
 import os
 import signal
 import socket
+import sys
 import threading
+import time
 import webbrowser
 from dataclasses import replace
 from pathlib import Path
@@ -31,6 +33,7 @@ from studio_core.schema import (
 )
 from studio_core.timing import is_too_long, longest_scene_seconds, scene_seconds
 from studio_mcp.server import create_server
+from studio_pipeline.background import DetachedLauncher, Reply, Request, begin
 from studio_pipeline.capacity import SHORT_SECONDS
 from studio_pipeline.demo import DEMO_STORYBOARD, DEMO_TITLE, DEMO_TOPIC
 from studio_pipeline.quotes import RenderKind
@@ -48,6 +51,8 @@ app = typer.Typer(
     help="Turn unspent Colab compute units into captioned vertical videos.",
 )
 app.add_typer(voices_app, name="voices")
+
+_WORKER = ("-c", "from studio_cli.main import app; app()", "worker")
 
 ProjectId = Annotated[str, typer.Argument(metavar="PROJECT", help="Project id, see `list`.")]
 Yes = Annotated[bool, typer.Option("--yes", "-y", help="Approve the estimate without asking.")]
@@ -435,11 +440,40 @@ def mcp() -> None:
     console.stderr = True
     try:
         with open_studio() as studio:
-            create_server(studio).run("stdio")
+            log = studio.settings.state / "background.log"
+            create_server(studio, DetachedLauncher(_WORKER, log)).run("stdio")
     except typer.Exit as stopped:
         # The machine is released by now. A normal exit would wait for the SDK's thread, which
         # stays blocked reading standard input until the client closes it.
         os._exit(stopped.exit_code)
+
+
+@app.command(hidden=True)
+def worker() -> None:
+    """Do the work described on standard input. The MCP server starts this in the background."""
+    console.stderr = True
+    request = Request.model_validate_json(sys.stdin.read())
+    with open_studio() as studio:
+        try:
+            reply = Reply(job=begin(studio, request))
+        except StudioError as error:
+            reply = Reply(error=error.message, hint=error.hint)
+        # The server may be gone from here on: this is the only line it reads.
+        typer.echo(reply.model_dump_json())
+        studio.finish()
+
+
+@app.command()
+def cancel(project_id: ProjectId) -> None:
+    """Stop the work an assistant started for a project, and release its machine."""
+    with open_studio() as studio:
+        if not studio.cancel_everything(project_id):
+            console.print("Nothing is running for this project.")
+            return
+        console.print("Stopping. Waiting until the machine is released...")
+        while studio.is_busy(project_id):
+            time.sleep(1)
+        console.print("Stopped. Finished files were kept.")
 
 
 @app.command()

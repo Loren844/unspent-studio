@@ -27,7 +27,7 @@ That is all. The first start installs what is missing, asks you to sign in to Go
 
 - **Just looking?** Answer no to the sign-in. The whole studio works in the browser, with placeholder pictures and nothing to pay.
 - **For real videos,** you need a paid Google plan with Colab compute units, such as [Google AI Pro](https://support.google.com/googleone/answer/14534406). The free tier is not supported.
-- **Systems:** tested on Linux. macOS, and Windows through [WSL2](https://learn.microsoft.com/windows/wsl/install), should work but have not been tested yet.
+- **Systems:** tested on Linux and macOS. Windows through [WSL2](https://learn.microsoft.com/windows/wsl/install) should work but has not been tested yet.
 
 ![The storyboard editor, with a keyframe waiting for approval](docs/media/storyboard.jpg)
 
@@ -39,7 +39,7 @@ That is all. The first start installs what is missing, asks you to sign in to Go
 
 > Make a 30 second video about why tide pools are worth a second look.
 
-It writes the script, records the voice, shows you the pictures and edits the video. It still asks you before spending units. Connect Google with `./start.sh` first, or [try it with placeholder pictures](docs/mcp.md). For Codex, Cursor, VS Code and [other MCP clients](docs/mcp.md), choose **Connect an AI** at the top of the studio. The terminal works as well: `uv run unspent --help`.
+It writes the script and tells you what the video will cost. Say yes once, and the rest happens in the background, up to the MP4. You can close the assistant meanwhile. [It also works on a server](docs/mcp.md#on-a-server). To choose the pictures yourself before the clips are paid for, just ask. Connect Google with `./start.sh` first, or [try it with placeholder pictures](docs/mcp.md). For Codex, Cursor, VS Code and [other MCP clients](docs/mcp.md), choose **Connect an AI** at the top of the studio. The terminal works as well: `uv run unspent --help`.
 
 ## What it costs
 

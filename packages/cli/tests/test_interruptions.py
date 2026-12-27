@@ -84,7 +84,7 @@ def studio(tmp_path: Path) -> Studio:
 
 
 @pytest.mark.parametrize("ending", ["closed", "terminated"])
-def test_the_machine_is_released_when_the_client_goes_away(studio: Studio, ending: str) -> None:
+def test_work_goes_on_without_the_client_until_it_is_cancelled(studio: Studio, ending: str) -> None:
     server = Server(studio.settings.home)
     cost = server.call("estimate_cost", project_id="tide-pools", kind="keyframes")
     server.call(
@@ -103,6 +103,10 @@ def test_the_machine_is_released_when_the_client_goes_away(studio: Studio, endin
         server.process.send_signal(signal.SIGTERM)
 
     server.process.wait(timeout=20)
+    [job] = studio.jobs("tide-pools")
+    assert job.state is JobState.RUNNING
+    output, _ = unspent(studio.settings.home, "cancel", "tide-pools").communicate(timeout=30)
+    assert "Stopped" in output
     [final] = studio.jobs("tide-pools")
     assert final.state is JobState.CANCELLED
     assert final.session

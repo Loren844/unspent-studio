@@ -136,6 +136,56 @@ def test_an_assistant_makes_a_video(studio: Studio, mode: str) -> None:
     assert "nothing is spent" in person.questions[0]
 
 
+@pytest.mark.media
+def test_one_agreement_is_enough_for_a_whole_video(studio: Studio) -> None:
+    person = Person()
+
+    async def scenario() -> dict[str, Any]:
+        async with connect(studio, person, "auto") as assistant:
+            await assistant.write_project()
+            project = {"project_id": "tide-pools"}
+            assert "not used" in await assistant.refused("video_status", **project)
+            cost = await assistant.call("estimate_video", **project)
+            assert (cost["pictures"], cost["clips"]) == (2, 2)
+            started = await assistant.call(
+                "make_video",
+                quote_id=cost["quote_id"],
+                max_units=cost["suggested_max_units"],
+                **project,
+            )
+            assert started["state"] == "running"
+            status = await assistant.call("video_status", wait_seconds=50, **project)
+            assert status["state"] == "done", status
+            shown = await assistant.call("view_keyframes", every_picture=True, **project)
+            assert len(shown) == 4
+            return dict(status)
+
+    status = asyncio.run(scenario())
+    assert probe(Path(status["export_file"])).height == 1920
+    assert status["machine_stopped"]
+    [question] = person.questions
+    assert "2 pictures and 2 clips" in question
+    assert "without asking you again" in question
+
+
+def test_a_whole_video_is_refused_when_the_person_says_no(studio: Studio) -> None:
+    async def scenario() -> None:
+        async with connect(studio, Person(agrees=False), "auto") as assistant:
+            await assistant.write_project()
+            cost = await assistant.call("estimate_video", project_id="tide-pools")
+            answer = await assistant.refused(
+                "make_video",
+                project_id="tide-pools",
+                quote_id=cost["quote_id"],
+                max_units=50,
+                user_confirmed=True,
+            )
+            assert "said no" in answer
+
+    asyncio.run(scenario())
+    assert studio.jobs("tide-pools") == []
+
+
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
 @pytest.mark.parametrize("person", [Person(agrees=False), Person(action="decline")])
 def test_nothing_is_rendered_when_the_person_says_no(

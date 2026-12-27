@@ -13,11 +13,13 @@ from enum import StrEnum
 from pathlib import Path
 
 from filelock import FileLock
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, ConfigDict, Field
 from studio_core.compute.base import Gpu
-from studio_core.errors import NotFoundError, StudioError
+from studio_core.errors import NotFoundError, NotReadyError, StudioError
 from studio_core.schema import Model
 from studio_core.store import write_atomic
+
+from studio_pipeline.awake import kept_awake
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +41,13 @@ class JobState(StrEnum):
     INTERRUPTED = "interrupted"
 
 
-class SessionReport(Model):
+class _Record(Model):
+    """Read by every running process, some of which may be older than the one that wrote it."""
+
+    model_config = ConfigDict(extra="ignore", validate_assignment=True)
+
+
+class SessionReport(_Record):
     """What a compute session cost, and whether the machine is confirmed gone."""
 
     gpu: Gpu
@@ -52,7 +60,7 @@ class SessionReport(Model):
     stopped: bool = False
 
 
-class Job(Model):
+class Job(_Record):
     id: str
     project_id: str
     kind: JobKind
@@ -65,6 +73,10 @@ class Job(Model):
     session: SessionReport | None = None
     started_at: AwareDatetime = Field(default_factory=lambda: datetime.now(UTC))
     finished_at: AwareDatetime | None = None
+
+
+class MachineBusyError(NotReadyError):
+    """Another batch holds the machine."""
 
 
 class JobCancelled(Exception):
@@ -170,6 +182,8 @@ class JobThread:
         # Not `Thread.join`: in Python 3.12, a signal received while joining marks the thread as
         # finished. Ctrl+C would then exit without waiting for the machine to be released.
         self._ended = threading.Event()
+        self.failure: Exception | None = None
+        """Why it failed, for the code that decides whether to try again."""
 
     @property
     def job(self) -> Job:
@@ -202,10 +216,12 @@ class JobThread:
         state, error = JobState.DONE, None
         message = ""
         try:
-            message = self._work(self._context)
+            with kept_awake():
+                message = self._work(self._context)
         except JobCancelled:
             state, message = JobState.CANCELLED, "Cancelled. Finished files were kept."
         except Exception as failure:
+            self.failure = failure
             state, message, error = JobState.FAILED, "Failed", str(failure)
             if not isinstance(failure, StudioError):
                 logger.exception("Job %s crashed", self.job_id)

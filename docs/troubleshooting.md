@@ -15,7 +15,10 @@ Two new Colab machines in a row could not be used, or your limits did not allow 
 Someone edited the storyboard after the estimate. Ask for a new one.
 
 **A render was interrupted**
-Run the same command again. Finished scenes are kept.
+Run the same command again, or ask your assistant to make the video again. Finished scenes are kept. If your laptop went to sleep, keep its lid open next time.
+
+**The units shown differ from your balance**
+The studio multiplies the time spent by the hourly rate. `uv run unspent account` shows the balance Colab reports, which is the one that counts.
 
 **"This build cannot draw captions"**
 Your FFmpeg lacks libass. Run `./start.sh`: it downloads a complete build for the studio and leaves yours alone.
