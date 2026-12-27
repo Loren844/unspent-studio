@@ -139,6 +139,8 @@ class ColabProvider:
         self._gave_up_on = ""
         """The VM whose stop just failed: asking again at once does not need the long wait."""
         self._rate_is_exact = False
+        self._gone_by: float | None = None
+        """When the VM releases itself, unless it hears from this machine again."""
 
     # Account and cost
 
@@ -209,6 +211,7 @@ class ColabProvider:
             self._release(leftover)
             self._forget_record()
         self._ended = SessionStatus(SessionState.STOPPED)
+        self._gone_by = None
         progress("Checking the unit balance")
         self._affordable = self._affordable_units(limits)
         began = time.time()
@@ -282,7 +285,7 @@ class ColabProvider:
     def status(self) -> SessionStatus:
         if self._record is None:
             return SessionStatus(SessionState.STOPPED)
-        return _describe(self._record, self._state)
+        return _describe(self._record, self._state, self._gone_by)
 
     def stop(self) -> SessionStatus:
         # Another process may have started the VM, so what this one remembers is not enough.
@@ -292,7 +295,8 @@ class ColabProvider:
         self._state = SessionState.STOPPED
         if record is None:
             return self._ended
-        final = _describe(record, SessionState.STOPPED)
+        final = _describe(record, SessionState.STOPPED, self._gone_by)
+        self._gone_by = None
         self._release(record)
         self._forget_record()
         self._ended = final
@@ -497,7 +501,7 @@ class ColabProvider:
         self._tunnel.open()
         self._comfy = Comfy(f"http://127.0.0.1:{comfy_port}")
         self._watchdog = Watchdog(f"http://127.0.0.1:{watchdog_port}")
-        self._watchdog.renew(_SETUP_LEASE_SECONDS)
+        self._renew(self._watchdog, _SETUP_LEASE_SECONDS)
         self._closing.clear()
         self._rate_is_exact = False
         self._keeper = threading.Thread(target=self._keep_alive, name="colab-lease", daemon=True)
@@ -555,6 +559,10 @@ class ColabProvider:
 
     # Connection upkeep
 
+    def _renew(self, watchdog: Watchdog, seconds: float) -> None:
+        watchdog.renew(seconds)
+        self._gone_by = time.time() + seconds
+
     def _keep_alive(self) -> None:
         renewed = measured = time.monotonic()
         while not self._closing.wait(self._renew_seconds):
@@ -562,7 +570,7 @@ class ColabProvider:
             if watchdog is None:
                 return
             try:
-                watchdog.renew(LEASE_SECONDS)
+                self._renew(watchdog, LEASE_SECONDS)
                 renewed = time.monotonic()
             except httpx.HTTPError:
                 if time.monotonic() - renewed > LEASE_SECONDS:
@@ -612,7 +620,7 @@ class ColabProvider:
                 return
             try:
                 if self._watchdog is not None:
-                    self._watchdog.renew(LEASE_SECONDS)
+                    self._renew(self._watchdog, LEASE_SECONDS)
             except httpx.HTTPError:
                 try:
                     self._tunnel.open()
@@ -814,8 +822,12 @@ def _may_take_a_notebook(record: SessionRecord) -> bool:
     return record.endpoint is None and not record.is_named and not _is_settled(record)
 
 
-def _describe(record: SessionRecord, state: SessionState) -> SessionStatus:
-    elapsed = time.time() - record.started_at
+def _describe(
+    record: SessionRecord, state: SessionState, gone_by: float | None = None
+) -> SessionStatus:
+    """A VM that lost this machine, for example asleep, stops costing units at `gone_by`."""
+    now = time.time()
+    elapsed = (now if gone_by is None else min(now, gone_by)) - record.started_at
     return SessionStatus(
         state=state,
         gpu=record.gpu,

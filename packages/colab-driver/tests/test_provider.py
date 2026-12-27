@@ -192,6 +192,22 @@ def test_a_lost_vm_is_reported_and_still_stopped(colab: FakeColab, provider: Col
 
 
 @needs_sshd
+def test_a_vm_costs_nothing_once_it_must_have_released_itself(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start(provider)
+    record = provider._require_record()
+    # The computer sleeps for two hours: no renewal, then a clock that jumped.
+    provider._closing.set()
+    monkeypatch.setattr(provider_module.time, "time", lambda: record.started_at + 7200)
+    status = provider.status()
+    assert status.elapsed_seconds < 700
+    assert status.units_used < 700 / 3600 * record.units_per_hour
+    assert provider.stop().units_used == status.units_used
+    assert colab.state["sessions"] == []
+
+
+@needs_sshd
 def test_a_failed_setup_releases_the_vm(colab: FakeColab, provider: ColabProvider) -> None:
     colab.configure(setup_result={"state": "failed", "message": "disk full"})
     with pytest.raises(ComputeError, match="disk full"):
