@@ -109,8 +109,11 @@ test("scenes are moved with the mouse and with the keyboard", async ({ page, req
 
   await page.getByRole("button", { name: "Move scene 1", exact: true }).press("Space");
   await expect(page.getByText("Now at position 1 of 2.")).toBeAttached();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.getByText("Now at position 2 of 2.")).toBeAttached();
+  // The library starts listening for arrows a moment after it picks the scene up.
+  await expect(async () => {
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByText("Now at position 2 of 2.")).toBeAttached({ timeout: 1000 });
+  }).toPass();
   await page.keyboard.press("Space");
   await expect(sceneButton(page, 1)).toContainText("The tide comes in.");
 
