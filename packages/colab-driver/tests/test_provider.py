@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from studio_colab import provider as provider_module
+from studio_colab.cli import ColabCli, Usage
 from studio_colab.estimates import Measurements, task_key
 from studio_colab.provider import ColabProvider, SessionRecord
 from studio_core.compute.base import (
@@ -717,6 +718,24 @@ def test_the_account_reports_why_it_is_unreachable(
     account = provider.account()
     assert not account.connected
     assert "sign-in link" in (account.problem or "")
+
+
+@needs_sshd
+def test_a_rate_that_arrives_late_is_not_given_to_the_next_machine(
+    provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start(provider)
+    usage = ColabCli.usage
+
+    def answer_after_a_restart(cli: ColabCli) -> Usage:
+        monkeypatch.setattr(ColabCli, "usage", usage)
+        provider.stop()
+        start(provider)
+        return Usage(balance=80, units_per_hour=99, assignments=1)
+
+    monkeypatch.setattr(ColabCli, "usage", answer_after_a_restart)
+    provider._measure_rate()
+    assert provider.status().units_per_hour == 2.0
 
 
 @needs_sshd

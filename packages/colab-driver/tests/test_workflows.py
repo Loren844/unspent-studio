@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -74,6 +75,24 @@ def test_a_file_without_a_folder_says_where_it_goes() -> None:
     for source in (source for sources in catalogue.values() for source in sources):
         for name in source["files"]:
             assert source.get("folder") or Path(name).parent.name
+
+
+def test_sessions_that_measure_at_the_same_time_keep_every_sample(tmp_path: Path) -> None:
+    path = tmp_path / "measurements.json"
+    keys = [f"key-{number}" for number in range(4)]
+    with ThreadPoolExecutor(len(keys)) as pool:
+        for added in [pool.submit(Measurements(path).add, key, 1) for key in keys * 10]:
+            added.result()
+    assert json.loads(path.read_text()) == {key: [1] * 10 for key in keys}
+
+
+def test_a_damaged_measurements_file_is_replaced(tmp_path: Path) -> None:
+    path = tmp_path / "measurements.json"
+    path.write_text('{"L4/units')
+    measurements = Measurements(path)
+    assert estimate([IMAGE], Gpu.L4, measurements).units > 0
+    measurements.add(rate_key(Gpu.L4), 2.0)
+    assert measurements.median(rate_key(Gpu.L4)) == 2.0
 
 
 def test_estimates_use_measurements_once_they_exist(tmp_path: Path) -> None:

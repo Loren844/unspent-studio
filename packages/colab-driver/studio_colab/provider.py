@@ -500,9 +500,12 @@ class ColabProvider:
         self._comfy = Comfy(f"http://127.0.0.1:{comfy_port}")
         self._watchdog = Watchdog(f"http://127.0.0.1:{watchdog_port}")
         self._renew(self._watchdog, _SETUP_LEASE_SECONDS)
-        self._closing.clear()
+        # A new event: the thread of an earlier session may still be waiting for an answer.
+        self._closing = threading.Event()
         self._rate_is_exact = False
-        self._keeper = threading.Thread(target=self._keep_alive, name="colab-lease", daemon=True)
+        self._keeper = threading.Thread(
+            target=self._keep_alive, args=(self._closing,), name="colab-lease", daemon=True
+        )
         self._keeper.start()
 
     def _measure_rate(self) -> None:
@@ -511,19 +514,25 @@ class ColabProvider:
         Colab only gives the rate of the whole account. With another session open, it is too high
         for this VM: good enough to stop early rather than late, but not worth remembering.
         """
+        asked_for = self._record
         usage = self._cli.usage()
-        watchdog, record = self._watchdog, self._record
-        if usage.units_per_hour <= 0 or watchdog is None or record is None:
-            return
-        rate = usage.units_per_hour
-        if usage.assignments == 1:
-            self._rate_is_exact = True
-            self._measurements.add(estimates.rate_key(record.gpu), rate)
-        else:
-            rate = max(rate, record.units_per_hour)
-        self._save_record(record.model_copy(update={"units_per_hour": rate}))
+        is_exact, rate = usage.assignments == 1, usage.units_per_hour
+        with self._connection_lock:
+            # Colab can take a minute to answer. A VM stopped meanwhile must not be recorded again,
+            # nor get its rate mixed up with that of the next one.
+            watchdog, record = self._watchdog, self._record
+            if rate <= 0 or watchdog is None or record is None or asked_for is None:
+                return
+            if record.name != asked_for.name:
+                return
+            if not is_exact:
+                rate = max(rate, record.units_per_hour)
+            self._save_record(record.model_copy(update={"units_per_hour": rate}))
         elapsed = time.time() - record.started_at
         watchdog.tighten_limit(self._affordable / rate * 3600 - elapsed)
+        if is_exact:
+            self._rate_is_exact = True
+            self._measurements.add(estimates.rate_key(record.gpu), rate)
 
     def _install(self, models: Sequence[str], token: str, progress: Progress) -> None:
         tunnel, watchdog = self._tunnel, self._watchdog
@@ -561,9 +570,9 @@ class ColabProvider:
         watchdog.renew(seconds)
         self._gone_by = time.time() + seconds
 
-    def _keep_alive(self) -> None:
+    def _keep_alive(self, closing: threading.Event) -> None:
         renewed = measured = time.monotonic()
-        while not self._closing.wait(self._renew_seconds):
+        while not closing.wait(self._renew_seconds):
             watchdog = self._watchdog
             if watchdog is None:
                 return

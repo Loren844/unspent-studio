@@ -1832,6 +1832,7 @@ name = "studio-colab"
 version = "0.1.0"
 source = { editable = "packages/colab-driver" }
 dependencies = [
+    { name = "filelock" },
     { name = "google-auth" },
     { name = "google-colab-cli" },
     { name = "httpx" },
@@ -1842,6 +1843,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "filelock", specifier = ">=3.20" },
     { name = "google-auth", specifier = ">=2" },
     { name = "google-colab-cli", specifier = "==0.8.1" },
     { name = "httpx", specifier = ">=0.28" },

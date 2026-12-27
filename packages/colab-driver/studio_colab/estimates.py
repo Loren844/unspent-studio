@@ -7,8 +7,10 @@ some. Colab does not publish its rates, and they change, so measuring is the onl
 import json
 import statistics
 from collections.abc import Iterable, Sequence
+from contextlib import suppress
 from pathlib import Path
 
+from filelock import FileLock
 from studio_core.compute.base import Estimate, Gpu, ImageTask, Task
 from studio_core.store import write_atomic
 
@@ -31,6 +33,7 @@ _REFERENCE_SECONDS_PER_CLIP_SECOND = {
     ("ltx-2.5", Gpu.L4): 16.0,
 }
 _KEPT_SAMPLES = 20
+_LOCK_SECONDS = 5
 
 
 class Measurements:
@@ -40,9 +43,13 @@ class Measurements:
         self._path = path
 
     def add(self, key: str, value: float) -> None:
-        found = self._read()
-        found[key] = [*found.get(key, []), round(value, 3)][-_KEPT_SAMPLES:]
-        write_atomic(self._path, json.dumps(found, indent=2, sort_keys=True).encode())
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        lock = FileLock(self._path.with_suffix(".lock"), timeout=_LOCK_SECONDS)
+        # Other threads and processes add theirs too. One lost sample is not worth failing a render.
+        with suppress(TimeoutError), lock:
+            found = self._read()
+            found[key] = [*found.get(key, []), round(value, 3)][-_KEPT_SAMPLES:]
+            write_atomic(self._path, json.dumps(found, indent=2, sort_keys=True).encode())
 
     def median(self, key: str) -> float | None:
         samples = self._read().get(key)
@@ -52,7 +59,8 @@ class Measurements:
         """Every time: renders started by an assistant measure from another process."""
         try:
             found: dict[str, list[float]] = json.loads(self._path.read_text())
-        except FileNotFoundError:
+        except (FileNotFoundError, ValueError):
+            # Damaged counts as missing: the reference values take over until the next session.
             return {}
         return found
 
