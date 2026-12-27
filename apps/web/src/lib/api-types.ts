@@ -203,6 +203,20 @@ export interface Job {
   finished_at: string | null;
 }
 
+/** A whole video made in one go, usually by an assistant. It runs the jobs one after the other. */
+export interface Production {
+  state: JobState;
+  message: string;
+  max_units: number;
+  /** By the machines already released. */
+  units_used: number;
+  /** Set while it waits for a GPU. */
+  next_try_at: string | null;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
 /** How an assistant on this computer starts the MCP server of this studio. */
 export interface AssistantServer {
   command: string;
@@ -272,4 +286,6 @@ export interface ClonedVoice {
 }
 
 export type StudioEvent =
-  { type: "project"; project_id: string; etag: string } | { type: "job"; job: Job };
+  | { type: "project"; project_id: string; etag: string }
+  | { type: "job"; job: Job }
+  | { type: "video"; project_id: string; video: Production };

@@ -1,6 +1,6 @@
 /** The state of one open project: the server's version, the user's draft, and its jobs. */
 
-import type { Job, ProjectView } from "@/lib/api-types";
+import type { Job, Production, ProjectView } from "@/lib/api-types";
 import {
   isDirty,
   openConflicts,
@@ -23,6 +23,8 @@ export interface UnsavedWork {
 export interface Session extends UnsavedWork {
   view: ProjectView;
   jobs: Job[];
+  /** The latest video made in one go, if any. */
+  video: Production | null;
   /** What the last save reset, until the next edit. */
   saved: Impact | null;
 }
@@ -35,11 +37,20 @@ export type SessionAction =
   | { type: "discarded" }
   | { type: "settled"; conflict: Conflict; keep: "mine" | "theirs" }
   | { type: "jobs"; jobs: Job[] }
-  | { type: "job"; job: Job };
+  | { type: "job"; job: Job }
+  | { type: "video"; video: Production | null };
 
 export function openSession(view: ProjectView, jobs: Job[], unsaved: UnsavedWork | null): Session {
   const base = toDraft(view.project);
-  const fresh: Session = { view, jobs, base, draft: base, conflicts: [], saved: null };
+  const fresh: Session = {
+    view,
+    jobs,
+    video: null,
+    base,
+    draft: base,
+    conflicts: [],
+    saved: null,
+  };
   return unsaved ? receive({ ...fresh, ...unsaved }, view, unsaved.base) : fresh;
 }
 
@@ -90,6 +101,8 @@ export function reduceSession(session: Session, action: SessionAction): Session 
       return { ...session, jobs: action.jobs.reduce(mergeJob, session.jobs) };
     case "job":
       return { ...session, jobs: mergeJob(session.jobs, action.job) };
+    case "video":
+      return { ...session, video: action.video };
   }
 }
 

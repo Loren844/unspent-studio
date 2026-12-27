@@ -1,6 +1,7 @@
 """What the assistant sees: the useful part of a project, and the next thing to do."""
 
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -183,6 +184,8 @@ class VideoView(BaseModel):
     state: ProductionState
     step: str
     detail: str | None
+    next_try_at: datetime | None
+    """Set while it waits for a GPU, which costs nothing."""
     step_progress: float | None
     units_used: float
     """An estimate from the time spent. Colab shows the exact balance."""
@@ -205,6 +208,7 @@ class VideoView(BaseModel):
             state=production.state,
             step=production.message,
             detail=active.message if active else None,
+            next_try_at=production.next_try_at,
             step_progress=active.progress if active else None,
             units_used=round(production.units_used + in_progress, 3),
             max_units=production.max_units,

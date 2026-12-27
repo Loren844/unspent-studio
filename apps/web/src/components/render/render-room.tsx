@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { AutomaticVideo } from "@/components/render/automatic-video";
 import { ContactSheet } from "@/components/render/contact-sheet";
 import { FinishedVideo } from "@/components/render/finished-video";
 import { RunHistory } from "@/components/render/run-history";
@@ -15,8 +16,8 @@ import { useProject } from "@/state/project";
 
 /** The path from the storyboard to the finished file, one step at a time. */
 export function RenderRoom() {
-  const { id, view, jobs, dirty } = useProject();
-  const steps = computeSteps(view, jobs);
+  const { id, view, jobs, video, dirty } = useProject();
+  const steps = computeSteps(view, jobs, video?.state === "running");
   const isExported = view.project.export.state === "done";
 
   return (
@@ -31,6 +32,7 @@ export function RenderRoom() {
           {isExported ? "The video is ready" : "From storyboard to video"}
         </h1>
         <UnstoppedMachine />
+        <AutomaticVideo />
         {dirty && (
           <Notice
             title="The storyboard has unsaved changes"

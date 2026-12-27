@@ -11,7 +11,7 @@ from studio_core.schema import AssetState
 from studio_pipeline import production as production_module
 from studio_pipeline.jobs import JobKind, JobState
 from studio_pipeline.production import Production, ProductionState
-from studio_pipeline.quotes import Approval
+from studio_pipeline.quotes import Approval, RenderKind
 from studio_pipeline.studio import Studio
 from studio_testing import add_project, fake
 
@@ -80,6 +80,28 @@ def test_a_missing_gpu_is_waited_for_a_limited_number_of_times(make_studio: Make
     assert final.state is ProductionState.FAILED
     renders = [job for job in studio.jobs(project_id) if job.kind is JobKind.KEYFRAMES]
     assert len(renders) == production_module.GPU_ATTEMPTS
+
+
+def test_nothing_else_starts_while_it_waits_for_a_gpu(
+    make_studio: MakeStudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(production_module, "RETRY_SECONDS", 60)
+    studio = make_studio(Faults(unavailable_gpus=frozenset(Gpu)))
+    project_id = add_project(studio, scenes=1)
+    studio.start_video(project_id, approve(studio, project_id))
+    deadline = time.monotonic() + 30
+    while (found := studio.production(project_id)) is None or found.next_try_at is None:
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+    assert found.state is ProductionState.RUNNING
+    quote = studio.quote(project_id, RenderKind.KEYFRAMES)
+    # From this process, or from the page of another one.
+    for other in (studio, make_studio()):
+        with pytest.raises(NotReadyError, match="in the background"):
+            other.start_render(project_id, RenderKind.KEYFRAMES, Approval(quote.id, quote.gpu, 5))
+    studio.cancel_everything(project_id)
+    final = outcome(studio, project_id)
+    assert (final.state, final.next_try_at) == (ProductionState.CANCELLED, None)
 
 
 def test_a_lost_machine_is_replaced_once(make_studio: MakeStudio) -> None:

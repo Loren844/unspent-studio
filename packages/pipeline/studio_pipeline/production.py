@@ -13,7 +13,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
@@ -175,6 +175,8 @@ class Production(Model):
     max_units: float
     units_used: float = 0.0
     """By the machines already released. The job in progress has its own count."""
+    next_try_at: AwareDatetime | None = None
+    """Set while it waits for a GPU. No machine runs meanwhile."""
     error: str | None = None
     started_at: AwareDatetime = Field(default_factory=lambda: datetime.now(UTC))
     finished_at: AwareDatetime | None = None
@@ -253,6 +255,7 @@ class ProductionThread:
             # Someone who only reads the record holds the lock for an instant.
             self._lock.acquire(timeout=_LOCK_SECONDS)
         except Timeout as error:
+            self._ended.set()
             raise NotReadyError("This video is already being made.") from error
         try:
             self._files.clean()
@@ -265,6 +268,10 @@ class ProductionThread:
 
     def join(self, timeout: float | None = None) -> bool:
         return self._ended.wait(timeout)
+
+    def is_current(self) -> bool:
+        """Whether this thread is the one asking."""
+        return threading.current_thread() is self._thread
 
     def request_cancel(self) -> None:
         if not self._ended.is_set():
@@ -283,7 +290,13 @@ class ProductionThread:
                 logger.exception("The production of %s crashed", self._project_id)
                 error = f"Unexpected error: {failure!r}. See the log for details."
         try:
-            self._report(state=state, message=message, error=error, finished_at=datetime.now(UTC))
+            self._report(
+                state=state,
+                message=message,
+                error=error,
+                next_try_at=None,
+                finished_at=datetime.now(UTC),
+            )
             self._files.clean()
         finally:
             self._lock.release()
@@ -344,7 +357,7 @@ class ProductionThread:
             is_released = job.session is None or job.session.stopped
             if is_released and isinstance(failure, _WORTH_WAITING) and attempts < GPU_ATTEMPTS:
                 attempts += 1
-                self._pause(f"{failure} Trying again in {RETRY_SECONDS / 60:.0f} minutes")
+                self._pause(failure.message)
             elif is_released and isinstance(failure, ConnectionLostError) and not was_replaced:
                 was_replaced = True
             else:
@@ -357,7 +370,7 @@ class ProductionThread:
 
     def _try_job(self, message: str, start: Callable[[], Job]) -> tuple[Job, Exception | None]:
         self._check_cancelled()
-        self._report(message=message)
+        self._report(message=message, next_try_at=None)
         started = start()
         while not self._studio.wait(started, timeout=_POLL_SECONDS):
             if self._files.cancel_requested():
@@ -371,7 +384,8 @@ class ProductionThread:
         return job, self._studio.failure(started)
 
     def _pause(self, message: str) -> None:
-        self._report(message=message)
+        next_try = datetime.now(UTC) + timedelta(seconds=RETRY_SECONDS)
+        self._report(message=message, next_try_at=next_try)
         until = time.monotonic() + RETRY_SECONDS
         while time.monotonic() < until:
             self._check_cancelled()

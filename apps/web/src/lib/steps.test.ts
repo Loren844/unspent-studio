@@ -10,6 +10,13 @@ const steps = (scenes: Scene[], tooLong: string[] = []) =>
 const next = (scenes: Scene[], tooLong: string[] = []) => nextStep(steps(scenes, tooLong));
 
 describe("next step", () => {
+  test("nothing is left to the user while a whole video is being made", () => {
+    const view = makeView(makeProject([makeScene(1)]));
+    expect(nextStep(computeSteps(view, [], true))).toBeNull();
+    const running = computeSteps(view, [makeJob()], true);
+    expect(nextStep(running)).toMatchObject({ id: "narration", state: "running" });
+  });
+
   test("an empty storyboard comes first", () => {
     expect(next([])).toMatchObject({ id: "narration", state: "blocked" });
   });

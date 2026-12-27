@@ -71,7 +71,8 @@ function findProblem(id: StepId, { project, timing }: ProjectView): StepProblem 
   return null;
 }
 
-export function computeSteps(view: ProjectView, jobs: Job[]): Step[] {
+/** With `isAutomatic`, the studio takes every step by itself: none is left to the user. */
+export function computeSteps(view: ProjectView, jobs: Job[], isAutomatic = false): Step[] {
   const { scenes, export: exported } = view.project;
   const count = (test: (scene: Scene) => boolean) => scenes.filter(test).length;
   const progress: [StepId, number, number][] = [
@@ -87,7 +88,7 @@ export function computeSteps(view: ProjectView, jobs: Job[]): Step[] {
   ];
   const running = jobs.find(isRunning)?.kind;
 
-  let settled = false;
+  let settled = isAutomatic;
   return progress.map(([id, done, total]) => {
     const problem = findProblem(id, view);
     const step = { id, done, total, problem };

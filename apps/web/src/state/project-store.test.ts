@@ -49,6 +49,7 @@ beforeEach(async () => {
   server = new FakeServer();
   vi.spyOn(api, "project").mockImplementation(() => Promise.resolve(server.view()));
   vi.spyOn(api, "jobs").mockResolvedValue([]);
+  vi.spyOn(api, "video").mockResolvedValue(null);
   vi.spyOn(api, "editProject").mockImplementation((_, edit) =>
     Promise.resolve().then(() => server.edit(edit)),
   );

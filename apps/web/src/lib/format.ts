@@ -43,3 +43,7 @@ export function timeAgo(date: string, now = Date.now()): string {
   }
   return "just now";
 }
+
+/** The time of day, in the user's own format. */
+export const timeOfDay = (date: string) =>
+  new Date(date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });

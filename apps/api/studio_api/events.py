@@ -12,7 +12,7 @@ from anyio import sleep, to_thread
 from studio_core.errors import StudioError
 from studio_pipeline.studio import Studio
 
-from studio_api.views import Event, JobEvent, ProjectEvent
+from studio_api.views import Event, JobEvent, ProjectEvent, VideoEvent
 
 _POLL_SECONDS = 0.3
 
@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 def _stamps(root: Path) -> dict[Path, _Stamp]:
     stamps: dict[Path, _Stamp] = {}
-    for pattern in ("*/project.json", "*/jobs/*.json"):
+    for pattern in ("*/project.json", "*/jobs/*.json", "*/production/latest.json"):
         for path in root.glob(pattern):
             try:
                 stat = path.stat()
@@ -34,7 +34,7 @@ def _stamps(root: Path) -> dict[Path, _Stamp]:
 
 
 async def watch(studio: Studio) -> AsyncIterator[Event]:
-    """Yield an event for every project or job file that changes from now on."""
+    """Yield an event for every project, job or production file that changes from now on."""
     root = studio.settings.projects
     seen = await to_thread.run_sync(_stamps, root)
     while True:
@@ -44,13 +44,19 @@ async def watch(studio: Studio) -> AsyncIterator[Event]:
         seen = current
         for path in changed:
             try:
-                yield await to_thread.run_sync(_describe, studio, path)
+                event = await to_thread.run_sync(_describe, studio, path)
+                if event is not None:
+                    yield event
             except StudioError as error:
                 # For instance a hand edit in progress. The next save triggers a new event.
                 logger.warning("Skipped a change: %s", error)
 
 
-def _describe(studio: Studio, path: Path) -> Event:
+def _describe(studio: Studio, path: Path) -> Event | None:
+    if path.parent.name == "production":
+        project_id = path.parent.parent.name
+        video = studio.production(project_id)
+        return VideoEvent(project_id=project_id, video=video) if video else None
     if path.parent.name == "jobs":
         return JobEvent(job=studio.job(path.parent.parent.name, path.stem))
     loaded = studio.store.load(path.parent.name)

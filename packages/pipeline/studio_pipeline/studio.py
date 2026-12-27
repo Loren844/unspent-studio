@@ -336,9 +336,12 @@ class Studio:
                 "A job is already running for this project.",
                 hint="Wait for it to finish or cancel it.",
             )
+        if self._is_making_video(project_id):
+            raise NotReadyError("This video is already being made.")
         thread = ProductionThread(self, project_id, approval)
-        thread.start()
+        # Known before it starts: its own jobs are the only ones allowed from then on.
         self._productions[project_id] = thread
+        thread.start()
         return thread.production
 
     def production(self, project_id: str) -> Production | None:
@@ -429,6 +432,12 @@ class Studio:
     def _launch(
         self, project_id: str, kind: JobKind, total: int, work: Callable[[JobContext], str]
     ) -> Job:
+        own = self._productions.get(project_id)
+        if (own is None or not own.is_current()) and self._is_making_video(project_id):
+            raise NotReadyError(
+                "This video is being made in the background.",
+                hint="Wait for it to finish or cancel it.",
+            )
         with self._start_lock:
             running = next(
                 (job for job in self.jobs(project_id) if job.state is JobState.RUNNING), None

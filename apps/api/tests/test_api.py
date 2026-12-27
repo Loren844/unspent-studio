@@ -12,6 +12,7 @@ from studio_api.app import create_app
 from studio_core.compute.fake import FakeProvider
 from studio_core.media import ffmpeg
 from studio_core.schema import VoiceEngineId
+from studio_pipeline.production import Production, ProductionState
 from studio_pipeline.settings import ProviderId, Settings
 from studio_pipeline.studio import Studio
 from studio_testing import ToneVoice, hears_nothing
@@ -212,3 +213,19 @@ def test_another_music_track_gets_another_address(
     assert client.get(f"/api/projects/tide-pools/files/{second}").status_code == 200
     removed = client.delete("/api/projects/tide-pools/music").json()
     assert removed["project"]["music"] is None
+
+
+def test_a_video_made_by_an_assistant_is_shown_live(client: TestClient, tmp_path: Path) -> None:
+    client.post("/api/projects", json={"title": "Tide pools"})
+    assert client.get("/api/projects/tide-pools/video").json() is None
+    folder = tmp_path / "projects" / "tide-pools" / "production"
+    folder.mkdir()
+    ended = Production(max_units=2, state=ProductionState.FAILED, error="No GPU.")
+    with client.websocket_connect(EVENTS) as events:
+        time.sleep(0.5)  # Only changes made once it watches are sent.
+        (folder / "latest.json").write_text(ended.model_dump_json())
+        event = events.receive_json()
+    assert (event["type"], event["project_id"]) == ("video", "tide-pools")
+    assert event["video"]["error"] == "No GPU."
+    assert client.get("/api/projects/tide-pools/video").json() == event["video"]
+    assert client.post("/api/projects/tide-pools/video/cancel").status_code == 202

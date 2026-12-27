@@ -7,6 +7,7 @@ import type {
   Job,
   Language,
   NewProject,
+  Production,
   ProjectEdit,
   ProjectSummary,
   ProjectView,
@@ -139,6 +140,10 @@ export const api = {
   jobs: (id: string) => json<Job[]>("GET", inProject(id, "/jobs")),
   cancelJob: (id: string, jobId: string) =>
     json<Job>("POST", inProject(id, `/jobs/${jobId}/cancel`)),
+  video: (id: string) => json<Production | null>("GET", inProject(id, "/video")),
+  cancelVideo: async (id: string) => {
+    await send("POST", inProject(id, "/video/cancel"));
+  },
   recordNarration: (id: string) => json<Job>("POST", inProject(id, "/voice")),
   quote: (id: string, kind: RenderKind, gpu: Gpu | null) =>
     json<Quote>("POST", inProject(id, "/quote"), { kind, gpu }),

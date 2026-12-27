@@ -20,6 +20,7 @@ from studio_core.errors import (
 )
 from studio_core.schema import AssetState, Language, Project, Review
 from studio_pipeline.jobs import Job
+from studio_pipeline.production import Production
 from studio_pipeline.quotes import Approval
 from studio_pipeline.studio import Studio
 
@@ -166,6 +167,15 @@ def _jobs(studio: Studio) -> APIRouter:
     @router.post("/jobs/{job_id}/cancel", status_code=202)
     def cancel(project_id: str, job_id: str) -> Job:
         return studio.cancel(project_id, job_id)
+
+    @router.get("/video")
+    def get_video(project_id: str) -> Production | None:
+        """The latest video made in one go, usually by an assistant."""
+        return studio.production(project_id)
+
+    @router.post("/video/cancel", status_code=202)
+    def cancel_video(project_id: str) -> None:
+        studio.cancel_everything(project_id)
 
     @router.post("/voice", status_code=202)
     def generate_voice(project_id: str) -> Job:

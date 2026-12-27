@@ -47,15 +47,20 @@ export class ProjectStore {
 
   readonly refresh = coalesce(async () => {
     try {
-      const [view, jobs] = await Promise.all([api.project(this.id), api.jobs(this.id)]);
+      const [view, jobs, video] = await Promise.all([
+        api.project(this.id),
+        api.jobs(this.id),
+        api.video(this.id),
+      ]);
       if (!this.state.session) {
         const session = openSession(view, jobs, recallUnsaved(this.id));
-        this.set({ session, loadError: null });
+        this.set({ session: { ...session, video }, loadError: null });
         return;
       }
       // While a save is on its way, only its own answer knows what was sent.
       if (!this.state.saving) this.dispatch({ type: "received", view });
       this.dispatch({ type: "jobs", jobs });
+      this.dispatch({ type: "video", video });
     } catch (failure) {
       if (!this.state.session) this.set({ loadError: toApiError(failure) });
     }
@@ -64,6 +69,8 @@ export class ProjectStore {
   readonly handleEvent = (event: StudioEvent): void => {
     if (event.type === "job") {
       if (event.job.project_id === this.id) this.receiveJob(event.job);
+    } else if (event.type === "video") {
+      if (event.project_id === this.id) this.dispatch({ type: "video", video: event.video });
     } else if (event.project_id === this.id && event.etag !== this.state.session?.view.etag) {
       this.refresh();
     }

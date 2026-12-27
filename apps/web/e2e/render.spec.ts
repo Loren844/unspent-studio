@@ -113,3 +113,29 @@ test("the chosen GPU stays selected while its cost is estimated", async ({ page,
   await expect(start).toBeDisabled();
   await expect(page.getByText("A100 rate")).toBeVisible();
 });
+
+test("a video that waits for a GPU offers nothing else to start", async ({ page, request }) => {
+  const id = await createProject(request, "Waiting video");
+  const video = {
+    state: "running",
+    message: "Colab has no L4 for this account right now.",
+    max_units: 2,
+    units_used: 0,
+    next_try_at: "2026-01-01T10:10:00Z",
+    error: null,
+    started_at: "2026-01-01T10:00:00Z",
+    finished_at: null,
+  };
+  let isCancelled = false;
+  await page.route(`**/api/projects/${id}/video`, (route) => route.fulfill({ json: video }));
+  await page.route(`**/api/projects/${id}/video/cancel`, (route) => {
+    isCancelled = true;
+    return route.fulfill({ status: 202, json: null });
+  });
+  await page.goto(`/render/?project=${id}`);
+  await expect(page.getByText(/^Waiting for a GPU\. Next try at \d/)).toBeVisible();
+  await expect(page.getByText("Nothing is spent while waiting")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Record|Render|Assemble)/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cancel the video" }).click();
+  await expect.poll(() => isCancelled).toBe(true);
+});
