@@ -4,7 +4,7 @@ Made with this studio: open models on Colab, a local voice, no editing by hand. 
 
 | Video | Look | Length |
 |---|---|---|
-| [The Night Shift](the-night-shift/the-night-shift.mp4) | Cinematic | 20.5 s |
+| [The Night Shift](the-night-shift/the-night-shift.mp4) | Cinematic | 20.0 s |
 | [The Way Down](the-way-down/the-way-down.mp4) | Cinematic | 23.1 s |
 | [The Last Lighthouse](the-last-lighthouse/the-last-lighthouse.mp4) | Cinematic | 30.8 s |
 | [The Midnight Train](the-midnight-train/the-midnight-train.mp4) | Anime | 17.6 s |
@@ -15,7 +15,7 @@ Each folder has the `project.json` behind the video, with every prompt and seed,
 
 The clips of The Night Shift and the first three of The Last Lighthouse come from an A100. All the others come from an L4.
 
-The Night Shift used 2.3 units and The Way Down 1.1, with one and two pictures made again.
+The Way Down used 1.1 units, with two pictures made again. The Night Shift was made twice and used 5.4 in all: 1.6 for the pictures and clips you see, the rest for first versions, discarded takes and machine start-up. In the first version the chocolate came out of the foot of a crane.
 
 ## Start from one
 
