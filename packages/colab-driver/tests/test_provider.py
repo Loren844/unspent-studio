@@ -542,7 +542,7 @@ def test_a_new_session_first_releases_the_one_left_by_a_crash(
 
 
 def test_a_vm_without_a_watchdog_is_never_kept(colab: FakeColab, provider: ColabProvider) -> None:
-    colab.configure(broken_kernel=True)
+    colab.configure(broken_kernels=2)
     with pytest.raises(ComputeError, match="watchdog did not start"):
         start(provider)
     assert colab.state["sessions"] == []
@@ -553,11 +553,80 @@ def test_a_vm_without_a_watchdog_is_never_kept(colab: FakeColab, provider: Colab
     assert ended.units_per_hour > 0
 
 
+@needs_sshd
+def test_a_vm_that_does_not_answer_is_replaced_once(
+    colab: FakeColab, provider: ColabProvider, tmp_path: Path
+) -> None:
+    colab.configure(broken_kernels=1)
+    messages = start(provider)
+    assert provider.status().state is SessionState.READY
+    assert "Asking Colab for another L4" in messages
+    assert [entry.split()[0] for entry in colab.state["log"]] == ["new", "stop", "new"]
+    assert len(colab.state["sessions"]) == 1
+    # Both machines count towards the limits the user approved.
+    record = SessionRecord.model_validate_json(
+        (tmp_path / "state" / "colab-session.json").read_text()
+    )
+    assert record.earlier_seconds > 0
+    assert provider.status().elapsed_seconds > record.earlier_seconds
+
+
+def test_the_answer_of_a_broken_vm_is_kept_in_a_private_file(
+    colab: FakeColab, provider: ColabProvider, tmp_path: Path
+) -> None:
+    colab.configure(broken_kernels=2)
+    with pytest.raises(ComputeError) as caught:
+        start(provider)
+    log = tmp_path / "state" / "colab-start.log"
+    assert str(log) in caught.value.hint
+    assert "Kernel error" in log.read_text()
+    assert log.stat().st_mode & 0o077 == 0
+
+
+def test_a_broken_vm_is_not_replaced_beyond_the_approved_units(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    colab.configure(broken_kernels=1)
+    estimate = provider.estimate([IMAGE], Gpu.L4)
+    with pytest.raises(ComputeError, match="watchdog did not start"):
+        start(provider, limits=SessionLimits(max_minutes=60, max_units=estimate.units * 0.9))
+    assert [entry.split()[0] for entry in colab.state["log"]] == ["new", "stop"]
+
+
+def test_a_shortage_after_a_broken_vm_does_not_start_another_gpu(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    def refuse_the_second(message: str) -> None:
+        if "another" in message:
+            colab.configure(refused_gpus=["A100"])
+
+    colab.configure(broken_kernels=1)
+    with pytest.raises(ComputeError, match="watchdog did not start") as caught:
+        provider.start(Gpu.A100, [IMAGE], LIMITS, refuse_the_second)
+    assert not isinstance(caught.value, GpuUnavailableError)
+    assert colab.state["sessions"] == []
+
+
+def test_waiting_for_the_watchdog_can_be_cancelled(
+    colab: FakeColab, provider: ColabProvider
+) -> None:
+    seen: list[str] = []
+
+    def cancel_during_the_wait(message: str) -> None:
+        seen.append(message)
+        if seen.count("Starting the watchdog") == 2:
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        provider.start(Gpu.L4, [IMAGE], LIMITS, cancel_during_the_wait)
+    assert colab.state["sessions"] == []
+
+
 def test_sessions_opened_by_the_user_are_left_alone(
     colab: FakeColab, provider: ColabProvider
 ) -> None:
     mine = {"name": "notebook", "endpoint": "m-s-user", "gpu": "L4"}
-    colab.configure(sessions=[mine], broken_kernel=True)
+    colab.configure(sessions=[mine], broken_kernels=2)
     with pytest.raises(ComputeError):
         start(provider)
     assert colab.state["sessions"] == [mine]
@@ -566,7 +635,7 @@ def test_sessions_opened_by_the_user_are_left_alone(
 def test_stopping_is_retried_until_it_is_confirmed(
     colab: FakeColab, provider: ColabProvider
 ) -> None:
-    colab.configure(broken_kernel=True, failing_stops=3)
+    colab.configure(broken_kernels=2, failing_stops=3)
     with pytest.raises(ComputeError, match="watchdog did not start"):
         start(provider)
     assert colab.state["sessions"] == []
@@ -575,7 +644,7 @@ def test_stopping_is_retried_until_it_is_confirmed(
 def test_an_unconfirmed_stop_is_an_error_and_can_be_retried_later(
     colab: FakeColab, provider: ColabProvider, tmp_path: Path
 ) -> None:
-    colab.configure(broken_kernel=True, failing_stops=99)
+    colab.configure(broken_kernels=2, failing_stops=99)
     with pytest.raises(StopNotConfirmedError, match="colab sessions"):
         start(provider)
     assert len(colab.state["sessions"]) == 1

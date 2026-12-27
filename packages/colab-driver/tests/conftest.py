@@ -36,7 +36,7 @@ def colab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeColab
         "short_gpus": [],
         "failing_stops": 0,
         "failing_lists": 0,
-        "broken_kernel": False,
+        "broken_kernels": 0,
         "offline": False,
         "setup_result": {"state": "ready", "message": "Ready"},
         "runtime_address": f"127.0.0.1:{runtime.server_port}",

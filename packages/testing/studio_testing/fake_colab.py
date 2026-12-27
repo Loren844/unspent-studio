@@ -126,7 +126,10 @@ def stop(arguments: list[str]) -> None:
 
 def execute(arguments: list[str]) -> None:
     """Run a cell. Like a real kernel, it keeps running when the client goes away."""
-    if load()["broken_kernel"]:
+    state = load()
+    if state["broken_kernels"] > 0:
+        state["broken_kernels"] -= 1
+        save(state)
         fail("Kernel error")
     code = Path(option(arguments, "-f")).read_text().replace("/content", str(VM / "content"))
     cell = VM / "cell.py"

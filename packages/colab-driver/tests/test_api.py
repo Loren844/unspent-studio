@@ -215,7 +215,7 @@ def test_a_vm_that_cannot_be_deleted_is_reported(
 def test_a_vm_whose_kernel_never_answers_is_released(
     colab: FakeColab, provider: ColabProvider
 ) -> None:
-    colab.configure(broken_kernel=True)
+    colab.configure(broken_kernels=2)
     with pytest.raises(ComputeError, match="watchdog did not start"):
         start(provider)
     assert colab.state["sessions"] == []

@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from pathlib import Path
 
 import httpx
@@ -70,6 +71,10 @@ _REMOTE_FOLDER = "/content/studio"
 logger = logging.getLogger(__name__)
 
 
+class NoWatchdogError(ComputeError):
+    """The VM exists but could not be made safe to use."""
+
+
 class SessionRecord(Model):
     """Saved before the VM is requested, so that any process can stop it later."""
 
@@ -89,6 +94,9 @@ class SessionRecord(Model):
     is_shortage: bool = False
     """Colab said that it has no such GPU. A minute without a VM is then enough to believe it."""
     units_per_hour: float
+    earlier_units: float = 0.0
+    """Used by a VM that never answered, which this one replaces under the same limits."""
+    earlier_seconds: float = 0.0
 
 
 class ColabProvider:
@@ -205,13 +213,13 @@ class ColabProvider:
         self._affordable = self._affordable_units(limits)
         began = time.time()
         try:
-            if open_notebook:
-                self._adopt(gpu, progress)
-            elif (api := self._find_api()) is not None:
-                self._create(api, gpu, progress)
-            else:
-                self._allocate(gpu, progress)
-            self._start_watchdog(limits, progress)
+            try:
+                self._open(gpu, limits, progress, open_notebook=open_notebook)
+            except NoWatchdogError as error:
+                if open_notebook:
+                    raise
+                began = time.time()
+                self._replace_vm(gpu, tasks, limits, progress, error)
             self._connect(progress)
             self._measure_rate()
             self._install(models, token, progress)
@@ -221,6 +229,55 @@ class ColabProvider:
             raise
         self._state = SessionState.READY
         self._measurements.add(estimates.setup_key(gpu, models), time.time() - began)
+
+    def _open(
+        self,
+        gpu: Gpu,
+        limits: SessionLimits,
+        progress: Progress,
+        *,
+        open_notebook: bool = False,
+        replaced: SessionStatus | None = None,
+    ) -> None:
+        """Get a VM and make it safe: from then on, it releases itself."""
+        if open_notebook:
+            self._adopt(gpu, progress)
+        else:
+            progress(f"Asking Colab for {'another' if replaced else 'an'} {gpu}")
+            api = self._find_api()
+            if api is not None:
+                self._create(api, gpu)
+            else:
+                self._allocate(gpu, progress)
+        if replaced is not None:
+            changes = {
+                "earlier_units": replaced.units_used,
+                "earlier_seconds": replaced.elapsed_seconds,
+            }
+            self._save_record(self._require_record().model_copy(update=changes))
+        self._start_watchdog(limits, progress)
+
+    def _replace_vm(
+        self,
+        gpu: Gpu,
+        tasks: Sequence[Task],
+        limits: SessionLimits,
+        progress: Progress,
+        error: NoWatchdogError,
+    ) -> None:
+        """Try one other VM, if what is left of the approved limits still covers the work."""
+        lost = self.stop()
+        self._affordable -= lost.units_used
+        needed = self.estimate(tasks, gpu)
+        minutes_left = limits.max_minutes - lost.elapsed_seconds / 60
+        if needed.units > self._affordable or needed.minutes > minutes_left:
+            raise error
+        logger.warning("%s Trying another one.", error.message)
+        try:
+            self._open(gpu, limits, progress, replaced=lost)
+        except GpuUnavailableError:
+            # Not as a shortage: another GPU would start with the full limits again.
+            raise error from None
 
     def status(self) -> SessionStatus:
         if self._record is None:
@@ -294,7 +351,6 @@ class ColabProvider:
         return min(balance, limits.max_units)
 
     def _allocate(self, gpu: Gpu, progress: Progress) -> None:
-        progress(f"Asking Colab for an {gpu}")
         before = {session.endpoint for session in self._cli.sessions()}
         record = SessionRecord(
             name=f"studio-{secrets.token_hex(3)}",
@@ -322,8 +378,7 @@ class ColabProvider:
             raise ComputeError("Colab reported a new VM, but it is not in the session list.")
         self._save_record(record.model_copy(update={"endpoint": created.endpoint}))
 
-    def _create(self, api: RuntimeApi, gpu: Gpu, progress: Progress) -> None:
-        progress(f"Asking Colab for an {gpu}")
+    def _create(self, api: RuntimeApi, gpu: Gpu) -> None:
         record = SessionRecord(
             name=f"studio-{secrets.token_hex(3)}",
             gpu=gpu,
@@ -391,7 +446,7 @@ class ColabProvider:
         record = self._require_record()
         elapsed = time.time() - record.started_at
         seconds_paid_for = self._affordable / record.units_per_hour * 3600
-        limit = min(limits.max_minutes * 60, seconds_paid_for) - elapsed
+        limit = min(limits.max_minutes * 60 - record.earlier_seconds, seconds_paid_for) - elapsed
         self._cli.upload(record.name, WORKER / "watchdog.py", "/content/watchdog.py")
         arguments = [
             *("--port", str(WATCHDOG_PORT), "--lease", str(_SETUP_LEASE_SECONDS)),
@@ -408,11 +463,26 @@ class ColabProvider:
                     return
                 if self._cell.poll() is not None:
                     break
+                # The same message again, so that a cancellation does not wait for minutes.
+                progress("Starting the watchdog")
                 self._sleep(0.5)
-        raise ComputeError(
-            "The watchdog did not start, so the VM was released.",
-            hint="New Colab machines sometimes do not answer. Run the step again.",
+            has_answered = self._cell.poll() is not None
+            details = self._keep_start_log(record, log)
+        reason = "The watchdog did not start" if has_answered else "The VM did not answer"
+        raise NoWatchdogError(
+            f"{reason}, so it was released.",
+            hint=f"This happens with new Colab machines. Run the step again. Details: {details}",
         )
+
+    def _keep_start_log(self, record: SessionRecord, log: Path) -> Path:
+        """Keep what the VM said. In a private file, as the output of the tool can hold tokens."""
+        kept = self._record_path.with_name("colab-start.log")
+        with suppress(OSError):
+            kept.unlink(missing_ok=True)
+            kept.touch(mode=0o600)
+            header = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {record.name} ({record.gpu})\n"
+            kept.write_bytes(header.encode() + log.read_bytes())
+        return kept
 
     def _connect(self, progress: Progress) -> None:
         progress("Opening the private connection")
@@ -749,8 +819,8 @@ def _describe(record: SessionRecord, state: SessionState) -> SessionStatus:
     return SessionStatus(
         state=state,
         gpu=record.gpu,
-        elapsed_seconds=elapsed,
-        units_used=round(elapsed / 3600 * record.units_per_hour, 3),
+        elapsed_seconds=record.earlier_seconds + elapsed,
+        units_used=round(record.earlier_units + elapsed / 3600 * record.units_per_hour, 3),
         units_per_hour=record.units_per_hour,
     )
 

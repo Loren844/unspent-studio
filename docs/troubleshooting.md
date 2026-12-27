@@ -8,6 +8,9 @@ Run `uv run unspent stop`. If it still fails, run `uv run colab sessions`, then 
 **"Colab has no A100 for this account right now"**
 GPUs are not guaranteed, even on a paid plan, and an L4 can be missing too. This costs nothing. Try again later: the wait can be a few minutes or much longer. If you have not run `uv run unspent connect` yet, do it first: [it makes requests more reliable](colab.md#google-cloud-project).
 
+**"The VM did not answer" or "The watchdog did not start"**
+Two new Colab machines in a row could not be used, or your limits did not allow a second one. They were released, and used a few minutes of units. Run the step again. The message gives the file with the details. It can hold access tokens: read it before you share it.
+
 **"The work changed since this cost was approved"**
 Someone edited the storyboard after the estimate. Ask for a new one.
 

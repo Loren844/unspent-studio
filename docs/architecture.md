@@ -57,6 +57,8 @@ Keyframes and clips use separate Colab sessions. Reviewing pictures takes a pers
 4. The watchdog also has a hard limit, computed from the approved units and the hourly rate Colab reports. If other sessions are open, Colab only reports the total, and the studio uses that higher figure.
 5. A stop that cannot be confirmed is shown as a failure, never as a success, and nothing else starts until the VM is accounted for.
 
+A new VM sometimes never answers. The studio then releases it and asks for one other, only if what is left of the approved limits still covers the work. Both count towards those limits.
+
 One gap remains: if your computer dies in the few minutes between the creation of the VM and the start of its watchdog, only Colab's own idle timeout applies. Run `unspent stop` when you are back.
 
 ## Network
