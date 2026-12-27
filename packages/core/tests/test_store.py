@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import threading
 from pathlib import Path
@@ -109,6 +110,9 @@ def test_putting_an_old_version_back_is_explained(
     original = path.read_text()
     store.update("tide-pools", lambda p: setattr(p, "topic", "newer"))
     path.write_text(original)
+    # A person is slower than the clock of the file system, which gives close writes the same time.
+    later = path.stat().st_mtime_ns + 10**9
+    os.utime(path, ns=(later, later))
     loaded = store.load("tide-pools")
     assert loaded.project.topic == "newer"
     assert "delete its `revision` line" in loaded.warnings[0]
