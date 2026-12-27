@@ -3,6 +3,51 @@ import { expect, test } from "@playwright/test";
 import { encodeWav } from "../src/lib/wav";
 import { createProject, readProject, renderKeyframes, sceneButton, savedMessage } from "./studio";
 
+test("the whole storyboard stays in the window while a job runs", async ({ page, request }) => {
+  const id = await createProject(request, "Busy");
+  const job = {
+    id: "a1",
+    project_id: id,
+    kind: "voice",
+    state: "running",
+    total: 2,
+    completed: 1,
+    progress: 0.5,
+    message: "Recording scene 2",
+    error: null,
+    session: null,
+    started_at: "2026-01-01T10:00:00Z",
+    finished_at: null,
+  };
+  await page.route(`**/api/projects/${id}/jobs`, (route) => route.fulfill({ json: [job] }));
+  await page.goto(`/storyboard/?project=${id}`);
+  await expect(page.getByRole("link", { name: "Follow it" })).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollHeight - window.innerHeight,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("the selected scene is kept in the address", async ({ page, request }) => {
+  const id = await createProject(request, "Linked scenes");
+  const scenes = (await readProject(request, id)).project.scenes.map((scene) => scene.id);
+  const title = page.getByRole("heading", { name: /^Scene \d$/ });
+  await page.goto(`/storyboard/?project=${id}`);
+  await sceneButton(page, 2).click();
+  await expect(page).toHaveURL(`/storyboard/?project=${id}&scene=${scenes[1]}`);
+  await page.reload();
+  await expect(title).toHaveText("Scene 2");
+
+  // A link to a scene of the storyboard that is already open.
+  await page.evaluate(
+    (search) => window.history.pushState(null, "", search),
+    `?project=${id}&scene=${scenes[0]}`,
+  );
+  await expect(title).toHaveText("Scene 1");
+  await page.goBack();
+  await expect(title).toHaveText("Scene 2");
+});
+
 test("text changed in two places is never lost", async ({ page, request }) => {
   const id = await createProject(request, "Two writers");
   await page.goto(`/storyboard/?project=${id}`);
@@ -158,4 +203,36 @@ test("a music track is added, made louder and removed", async ({ page, request }
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByLabel("Music track")).toBeHidden();
   expect(await readMusic()).toBeNull();
+});
+
+test("a keyframe with a clip is not rejected before it was looked at", async ({
+  page,
+  request,
+}) => {
+  const id = await createProject(request, "Too soon");
+  const view = await readProject(request, id);
+  view.project.scenes.forEach(({ image, video }, index) => {
+    Object.assign(image, {
+      state: "done",
+      path: "assets/a.png",
+      fingerprint: `f${index}`,
+      review: "approved",
+    });
+    Object.assign(video, { state: "done", path: "assets/a.mp4" });
+  });
+  await page.route(`**/api/projects/${id}`, (route) => route.fulfill({ json: view }));
+  await page.clock.install();
+  await page.goto(`/storyboard/?project=${id}`);
+  const reject = page.getByRole("button", { name: "Reject" });
+  const question = page.getByRole("alertdialog");
+  await expect(reject).toBeVisible();
+
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await sceneButton(page, 2).click();
+  await expect(reject).toHaveAttribute("aria-disabled", "true");
+  await reject.click({ force: true });
+  await expect(question).toBeHidden();
+  await page.clock.runFor(1_000);
+  await reject.click();
+  await expect(question).toBeVisible();
 });

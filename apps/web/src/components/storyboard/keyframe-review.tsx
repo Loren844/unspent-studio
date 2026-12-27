@@ -81,7 +81,11 @@ export function KeyframeReview({ scene, continues, onDecided }: KeyframeReviewPr
       variant="destructive"
       aria-disabled={isTooSoon}
       disabled={busy}
-      onClick={hasClip(scene) ? undefined : () => decideNow("rejected")}
+      onClick={(event) => {
+        // With a clip, this button opens a question, which has to wait too.
+        if (isTooSoon) event.preventDefault();
+        else if (!hasClip(scene)) decideNow("rejected");
+      }}
     >
       Reject
     </Button>

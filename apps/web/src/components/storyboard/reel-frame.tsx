@@ -45,6 +45,7 @@ export function ReelFrame({ scene, number, isSelected, onSelect }: ReelFrameProp
   }, [isSelected]);
 
   const image = saved?.image;
+  const hasFailed = [saved?.voice, image, saved?.video].some((asset) => asset?.state === "failed");
   const status = describeStatus(saved, timing);
   return (
     <li
@@ -103,7 +104,7 @@ export function ReelFrame({ scene, number, isSelected, onSelect }: ReelFrameProp
           className={cn(
             "bg-card ring-1 ring-border",
             isSelected && "ring-3 ring-foreground",
-            image?.state === "failed" && "ring-destructive",
+            hasFailed && "ring-destructive",
           )}
         >
           {image?.state === "running" && (

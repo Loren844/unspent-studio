@@ -13,17 +13,28 @@ import { SceneInspector } from "@/components/storyboard/scene-inspector";
 import { Notice } from "@/components/ui/notice";
 import type { SceneDraft } from "@/lib/api-types";
 import { newScene } from "@/lib/draft";
+import { routes } from "@/lib/routes";
 import { MAX_SCENES } from "@/lib/script";
 import { useProject } from "@/state/project";
 
 /** Monitor and inspector for one scene, above the reel with all of them. */
 export function Storyboard() {
-  const { draft, view, edit, save } = useProject();
+  const { id: projectId, draft, view, edit, save } = useProject();
   const linkedScene = useSearchParams().get("scene");
   const [selectedId, setSelectedId] = useState(linkedScene);
+  const [followedLink, setFollowedLink] = useState(linkedScene);
   const [isReviewing, setIsReviewing] = useState(false);
   const { scenes } = draft;
   const selected = scenes.find(({ id }) => id === selectedId) ?? scenes[0];
+
+  // The address also changes from outside: a link to a scene, or the back button.
+  if (linkedScene !== followedLink) {
+    setFollowedLink(linkedScene);
+    if (linkedScene && linkedScene !== selectedId) {
+      setSelectedId(linkedScene);
+      setIsReviewing(false);
+    }
+  }
 
   useEffect(() => {
     const saveOnShortcut = (event: KeyboardEvent) => {
@@ -36,15 +47,14 @@ export function Storyboard() {
     return () => window.removeEventListener("keydown", saveOnShortcut);
   }, [save]);
 
-  function select(id: string | null) {
+  function show(id: string | null, continuesReview: boolean) {
     setSelectedId(id);
-    setIsReviewing(false);
+    setIsReviewing(continuesReview);
+    // Kept in the address so that a reload comes back to the same scene.
+    window.history.replaceState(null, "", routes.storyboard(projectId, id));
   }
 
-  function goOnReviewing(nextId: string) {
-    setSelectedId(nextId);
-    setIsReviewing(true);
-  }
+  const select = (id: string | null) => show(id, false);
 
   function addScene() {
     const scene = newScene(scenes.at(-1)?.video_model ?? "wan2.2-i2v-14b");
@@ -68,9 +78,10 @@ export function Storyboard() {
   }
 
   return (
-    <>
+    // As tall as the window under the header, running job included.
+    <div className="flex flex-1 flex-col lg:h-[calc(100dvh-3.5rem)] lg:min-h-[44rem] lg:flex-none">
       <JobStrip />
-      <main className="flex flex-1 flex-col lg:h-[calc(100dvh-3.5rem)] lg:min-h-[44rem] lg:flex-none">
+      <main className="flex flex-1 flex-col lg:min-h-0">
         <h1 className="sr-only">Storyboard of {view.project.title}</h1>
         {view.warnings.map((warning) => (
           <Notice key={warning} title={warning} className="m-4 mb-0" />
@@ -83,7 +94,7 @@ export function Storyboard() {
                 key={`monitor-${selected.id}`}
                 sceneId={selected.id}
                 isReviewing={isReviewing}
-                onDecided={goOnReviewing}
+                onDecided={(nextId) => show(nextId, true)}
               />
               <SceneInspector
                 key={selected.id}
@@ -107,6 +118,6 @@ export function Storyboard() {
           )}
         </div>
       </main>
-    </>
+    </div>
   );
 }
