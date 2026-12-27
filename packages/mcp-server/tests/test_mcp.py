@@ -79,9 +79,14 @@ class Assistant:
         return content.text
 
     async def finish(self, job: dict[str, Any]) -> dict[str, Any]:
-        status: dict[str, Any] = await self.call(
-            "get_status", project_id=job["project_id"], job_id=job["job_id"], wait_seconds=50
-        )
+        return await self.follow("get_status", project_id=job["project_id"], job_id=job["job_id"])
+
+    async def follow(self, tool: str, **arguments: Any) -> dict[str, Any]:
+        """Ask again while it runs, as an assistant does: a busy machine needs over 50 seconds."""
+        for _ in range(4):
+            status: dict[str, Any] = await self.call(tool, wait_seconds=50, **arguments)
+            if status["state"] != "running":
+                break
         assert status["state"] == "done", status
         return status
 
@@ -154,11 +159,10 @@ def test_one_agreement_is_enough_for_a_whole_video(studio: Studio) -> None:
                 **project,
             )
             assert started["state"] == "running"
-            status = await assistant.call("video_status", wait_seconds=50, **project)
-            assert status["state"] == "done", status
+            status = await assistant.follow("video_status", **project)
             shown = await assistant.call("view_keyframes", every_picture=True, **project)
             assert len(shown) == 4
-            return dict(status)
+            return status
 
     status = asyncio.run(scenario())
     assert probe(Path(status["export_file"])).height == 1920
