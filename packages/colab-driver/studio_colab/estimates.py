@@ -38,18 +38,23 @@ class Measurements:
 
     def __init__(self, path: Path) -> None:
         self._path = path
-        self._samples: dict[str, list[float]] = (
-            json.loads(path.read_text()) if path.is_file() else {}
-        )
 
     def add(self, key: str, value: float) -> None:
-        samples = [*self._samples.get(key, []), round(value, 3)]
-        self._samples[key] = samples[-_KEPT_SAMPLES:]
-        write_atomic(self._path, json.dumps(self._samples, indent=2, sort_keys=True).encode())
+        found = self._read()
+        found[key] = [*found.get(key, []), round(value, 3)][-_KEPT_SAMPLES:]
+        write_atomic(self._path, json.dumps(found, indent=2, sort_keys=True).encode())
 
     def median(self, key: str) -> float | None:
-        samples = self._samples.get(key)
+        samples = self._read().get(key)
         return statistics.median(samples) if samples else None
+
+    def _read(self) -> dict[str, list[float]]:
+        """Every time: renders started by an assistant measure from another process."""
+        try:
+            found: dict[str, list[float]] = json.loads(self._path.read_text())
+        except FileNotFoundError:
+            return {}
+        return found
 
 
 def rate_key(gpu: Gpu) -> str:

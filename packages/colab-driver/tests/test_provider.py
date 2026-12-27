@@ -4,9 +4,11 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 from studio_colab import provider as provider_module
+from studio_colab.estimates import Measurements, task_key
 from studio_colab.provider import ColabProvider, SessionRecord
 from studio_core.compute.base import (
     ComputeError,
@@ -19,6 +21,7 @@ from studio_core.compute.base import (
     NothingToStopError,
     SessionLimits,
     SessionState,
+    SessionStatus,
     StopNotConfirmedError,
     TaskState,
     VideoTask,
@@ -29,6 +32,7 @@ from studio_testing.colab import FakeColab, make_provider
 
 IMAGE = ImageTask("s1", ImageModel.FLUX2_KLEIN, "A pool", 1088, 1920, 7)
 LIMITS = SessionLimits(max_minutes=60, max_units=10)
+EARLIER = {"earlier_units": 0.18, "earlier_seconds": 240.0}
 
 needs_sshd = pytest.mark.skipif(
     not Path("/usr/sbin/sshd").exists(), reason="simulating the VM needs an SSH server"
@@ -236,6 +240,8 @@ def test_the_hugging_face_token_only_travels_through_stdin(
 ) -> None:
     clip = VideoTask("s1", VideoModel.LTX25, "Pan", tmp_path / "k.png", frames=49, fps=24, seed=3)
     monkeypatch.delenv("HF_TOKEN", raising=False)
+    with pytest.raises(NotReadyError, match="Accept its license"):
+        provider.estimate([clip], Gpu.L4)
     with pytest.raises(NotReadyError, match="Accept its license"):
         provider.start(Gpu.L4, [clip], LIMITS, lambda _: None)
     assert colab.state["log"] == []
@@ -621,6 +627,36 @@ def test_a_shortage_after_a_broken_vm_does_not_start_another_gpu(
         provider.start(Gpu.A100, [IMAGE], LIMITS, refuse_the_second)
     assert not isinstance(caught.value, GpuUnavailableError)
     assert colab.state["sessions"] == []
+
+
+def test_the_units_of_a_replaced_vm_are_reported_when_the_next_one_fails(
+    colab: FakeColab, provider: ColabProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    describe = provider_module._describe
+
+    def after_four_minutes(record: SessionRecord, *others: Any) -> SessionStatus:
+        aged = record if record.earlier_units else record.model_copy(update=EARLIER)
+        return describe(aged, *others)
+
+    def time_out_on_the_second(message: str) -> None:
+        if "another" in message:
+            monkeypatch.setattr(provider_module, "_describe", describe)
+            colab.configure(slow_gpus=["L4"])
+
+    monkeypatch.setattr(provider_module, "_describe", after_four_minutes)
+    colab.configure(broken_kernels=1)
+    with pytest.raises(ComputeError):
+        provider.start(Gpu.L4, [IMAGE], LIMITS, time_out_on_the_second)
+    assert provider.stop().units_used >= EARLIER["earlier_units"]
+
+
+def test_speeds_measured_by_another_process_are_used(
+    provider: ColabProvider, tmp_path: Path
+) -> None:
+    before = provider.estimate([IMAGE], Gpu.L4)
+    other = Measurements(tmp_path / "state" / "colab-measurements.json")
+    other.add(task_key(IMAGE, Gpu.L4), 500)
+    assert provider.estimate([IMAGE], Gpu.L4).minutes > before.minutes + 5
 
 
 def test_waiting_for_the_watchdog_can_be_cancelled(

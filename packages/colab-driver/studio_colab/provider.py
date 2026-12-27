@@ -126,6 +126,8 @@ class ColabProvider:
         self._record: SessionRecord | None = None
         self._ended = SessionStatus(SessionState.STOPPED)
         """The last session stopped here: a failed start stops it before the caller asks."""
+        self._replaced: SessionStatus | None = None
+        """A VM that never answered. The next one runs under what is left of the same limits."""
         self._state = SessionState.STOPPED
         self._tunnel: Tunnel | None = None
         self._comfy: Comfy | None = None
@@ -181,6 +183,8 @@ class ColabProvider:
         return MachineState.UNCONFIRMED if is_unclear else MachineState.NONE
 
     def estimate(self, tasks: Sequence[Task], gpu: Gpu) -> Estimate:
+        # Told now, not once the pictures these clips start from have been paid for.
+        _hugging_face_token([task.model.value for task in tasks])
         return estimates.estimate(tasks, gpu, self._measurements)
 
     # Session
@@ -194,6 +198,8 @@ class ColabProvider:
         *,
         open_notebook: bool = False,
     ) -> None:
+        self._ended = SessionStatus(SessionState.STOPPED)
+        self._replaced = None
         models = sorted({task.model.value for task in tasks})
         token = _hugging_face_token(models)
         leftover = self._read_record()
@@ -210,7 +216,6 @@ class ColabProvider:
             progress("Releasing the machine of an earlier session")
             self._release(leftover)
             self._forget_record()
-        self._ended = SessionStatus(SessionState.STOPPED)
         self._gone_by = None
         progress("Checking the unit balance")
         self._affordable = self._affordable_units(limits)
@@ -240,24 +245,17 @@ class ColabProvider:
         progress: Progress,
         *,
         open_notebook: bool = False,
-        replaced: SessionStatus | None = None,
     ) -> None:
         """Get a VM and make it safe: from then on, it releases itself."""
         if open_notebook:
             self._adopt(gpu, progress)
         else:
-            progress(f"Asking Colab for {'another' if replaced else 'an'} {gpu}")
+            progress(f"Asking Colab for {'another' if self._replaced else 'an'} {gpu}")
             api = self._find_api()
             if api is not None:
                 self._create(api, gpu)
             else:
                 self._allocate(gpu, progress)
-        if replaced is not None:
-            changes = {
-                "earlier_units": replaced.units_used,
-                "earlier_seconds": replaced.elapsed_seconds,
-            }
-            self._save_record(self._require_record().model_copy(update=changes))
         self._start_watchdog(limits, progress)
 
     def _replace_vm(
@@ -277,7 +275,8 @@ class ColabProvider:
             raise error
         logger.warning("%s Trying another one.", error.message)
         try:
-            self._open(gpu, limits, progress, replaced=lost)
+            self._replaced = lost
+            self._open(gpu, limits, progress)
         except GpuUnavailableError:
             # Not as a shortage: another GPU would start with the full limits again.
             raise error from None
@@ -354,15 +353,20 @@ class ColabProvider:
             )
         return min(balance, limits.max_units)
 
-    def _allocate(self, gpu: Gpu, progress: Progress) -> None:
-        before = {session.endpoint for session in self._cli.sessions()}
-        record = SessionRecord(
+    def _new_record(self, gpu: Gpu) -> SessionRecord:
+        replaced = self._replaced
+        return SessionRecord(
             name=f"studio-{secrets.token_hex(3)}",
             gpu=gpu,
             started_at=time.time(),
-            other_endpoints=sorted(before),
             units_per_hour=estimates.reference_rate(gpu),
+            earlier_units=replaced.units_used if replaced else 0.0,
+            earlier_seconds=replaced.elapsed_seconds if replaced else 0.0,
         )
+
+    def _allocate(self, gpu: Gpu, progress: Progress) -> None:
+        before = {session.endpoint for session in self._cli.sessions()}
+        record = self._new_record(gpu).model_copy(update={"other_endpoints": sorted(before)})
         self._save_record(record)
         self._state = SessionState.STARTING
         try:
@@ -383,13 +387,7 @@ class ColabProvider:
         self._save_record(record.model_copy(update={"endpoint": created.endpoint}))
 
     def _create(self, api: RuntimeApi, gpu: Gpu) -> None:
-        record = SessionRecord(
-            name=f"studio-{secrets.token_hex(3)}",
-            gpu=gpu,
-            started_at=time.time(),
-            is_named=True,
-            units_per_hour=estimates.reference_rate(gpu),
-        )
+        record = self._new_record(gpu).model_copy(update={"is_named": True})
         self._save_record(record)
         self._state = SessionState.STARTING
         try:
