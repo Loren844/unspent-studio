@@ -47,6 +47,8 @@ class SessionReport(Model):
     units_used: float = 0.0
     units_per_hour: float = 0.0
     max_units: float
+    expected_minutes: float | None = None
+    """From the request for a machine to its release."""
     stopped: bool = False
 
 

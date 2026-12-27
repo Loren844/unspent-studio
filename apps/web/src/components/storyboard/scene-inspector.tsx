@@ -80,7 +80,7 @@ export function SceneInspector({ scene, number, onRemove }: SceneInspectorProps)
             id="narration"
             maxLength={MAX_TEXT}
             className="text-lg"
-            placeholder="What the voice says"
+            placeholder="What the voice says. Example: Every night, a giant wakes up hungry."
             value={scene.narration}
             onChange={(event) => change({ narration: event.target.value })}
           />
@@ -96,7 +96,7 @@ export function SceneInspector({ scene, number, onRemove }: SceneInspectorProps)
         <Textarea
           id="image-prompt"
           maxLength={MAX_TEXT}
-          placeholder="What the keyframe shows"
+          placeholder="What we see: subject, place, light. Example: A stone giant standing over a city at night, fog between the towers"
           value={scene.image_prompt}
           onChange={(event) => change({ image_prompt: event.target.value })}
         />
@@ -106,7 +106,7 @@ export function SceneInspector({ scene, number, onRemove }: SceneInspectorProps)
         <Textarea
           id="motion-prompt"
           maxLength={MAX_TEXT}
-          placeholder="How the camera and the subject move"
+          placeholder="What moves. Example: The giant slowly leans down, fog drifts between the towers"
           value={scene.motion_prompt}
           onChange={(event) => change({ motion_prompt: event.target.value })}
         />

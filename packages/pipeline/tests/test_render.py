@@ -111,6 +111,7 @@ def test_an_unavailable_a100_falls_back_to_an_l4(make_studio: MakeStudio) -> Non
     assert job.state is JobState.DONE
     assert job.session is not None
     assert job.session.gpu is Gpu.L4
+    assert job.session.expected_minutes is not None
 
 
 def test_a_session_refused_before_it_started_stops_nothing(

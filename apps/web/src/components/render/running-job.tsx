@@ -7,14 +7,18 @@ import { Notice } from "@/components/ui/notice";
 import { Progress } from "@/components/ui/progress";
 import { api, toApiError, type ApiError } from "@/lib/api";
 import type { Job, SessionReport } from "@/lib/api-types";
-import { units } from "@/lib/format";
+import { minutes, units } from "@/lib/format";
+import { clock, describeWait } from "@/lib/waits";
+import { useNow } from "@/state/now";
 import { useProject } from "@/state/project";
 
 export function RunningJob({ job }: { job: Job }) {
   const { id } = useProject();
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const now = useNow();
   const { session } = job;
+  const wait = session && !session.simulated ? describeWait(job.message) : null;
 
   async function cancel() {
     setCancelling(true);
@@ -36,7 +40,17 @@ export function RunningJob({ job }: { job: Job }) {
         </span>
       </p>
       <Progress value={job.progress} label={job.message} />
-      {session && <p className="text-sm text-muted-foreground">{describeSession(session)}</p>}
+      <div className="grid gap-1 text-sm text-muted-foreground">
+        {wait && <p>{wait}</p>}
+        {/* Outside the status above: a clock must not be read out every second. */}
+        <p>
+          Running for {clock(job.started_at, now)}
+          {session?.expected_minutes && !session.simulated
+            ? `, expected to take ${minutes(session.expected_minutes)} in all.`
+            : "."}
+        </p>
+        {session && <p>{describeSession(session)}</p>}
+      </div>
       {error && <Notice tone="problem" title={error.message} detail={error.hint} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button variant="outline" disabled={cancelling} onClick={() => void cancel()}>

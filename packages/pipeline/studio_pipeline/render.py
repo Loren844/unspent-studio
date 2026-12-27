@@ -121,7 +121,10 @@ class RenderBatch:
             self._context.check_cancelled()
             self._context.replace(
                 session=SessionReport(
-                    gpu=candidate, simulated=self._provider.simulated, max_units=limits.max_units
+                    gpu=candidate,
+                    simulated=self._provider.simulated,
+                    max_units=limits.max_units,
+                    expected_minutes=self._provider.estimate(tasks, candidate).minutes,
                 )
             )
             try:

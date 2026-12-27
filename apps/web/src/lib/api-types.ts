@@ -183,6 +183,8 @@ export interface SessionReport {
   units_used: number;
   units_per_hour: number;
   max_units: number;
+  /** From the request for a machine to its release. Unknown for older runs. */
+  expected_minutes: number | null;
   stopped: boolean;
 }
 
