@@ -2,7 +2,10 @@ import { expect, test } from "vitest";
 
 import { claudeCommand, codexCommand, cursorLink, vscodeLink } from "@/lib/assistants";
 
-const server = { command: "/home/zo\u00e9/bin/uv", args: ["run", "--directory", "/my videos/it's"] };
+const server = {
+  command: "/home/zo\u00e9/bin/uv",
+  args: ["run", "--directory", "/my videos/it's"],
+};
 
 test("the options of Claude Code come before the name, and folders are quoted", () => {
   expect(claudeCommand({ command: "uv", args: ["run", "--directory", "/my videos/it's"] })).toBe(
