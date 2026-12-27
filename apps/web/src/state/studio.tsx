@@ -38,9 +38,12 @@ export function useStudio(): Studio {
   return studio;
 }
 
-/** Changes when a machine starts or stops, which is when the balance is worth asking for again. */
+/**
+ * Changes when a machine starts or stops, which is when the balance is worth asking for again.
+ * The rate is only known once the machine was requested, some time after the job has begun.
+ */
 const machineState = ({ session, state }: Job) =>
-  `${session?.gpu ?? "none"}/${session?.stopped ?? false}/${state === "running"}`;
+  `${session?.gpu ?? "none"}/${(session?.units_per_hour ?? 0) > 0}/${session?.stopped ?? false}/${state === "running"}`;
 
 export function StudioProvider({ children }: { children: ReactNode }) {
   const catalogue = useResource(api.catalogue);

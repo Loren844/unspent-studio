@@ -69,6 +69,58 @@ test("a machine that may still be running is impossible to miss", async ({ page,
   await expect(page.getByText("The machine is gone")).toBeVisible();
 });
 
+test("a machine shows up while its render is starting", async ({ page, request }) => {
+  const id = await createProject(request, "Slow start");
+  const account = {
+    connected: true,
+    balance: 40,
+    active_sessions: [] as string[],
+    problem: null,
+    machine: "none",
+  };
+  await page.route("**/api/compute", (route) =>
+    route.fulfill({ json: { provider: "colab", simulated: false, account, capacities: [] } }),
+  );
+  let announce: (unitsPerHour: number) => void = () => undefined;
+  await page.routeWebSocket("**/api/events", (socket) => {
+    announce = (unitsPerHour) => {
+      const session = {
+        gpu: "L4",
+        simulated: false,
+        units_used: 0,
+        units_per_hour: unitsPerHour,
+        max_units: 3,
+        expected_minutes: 9,
+        stopped: false,
+      };
+      const job = {
+        id: "a1",
+        project_id: id,
+        kind: "keyframes",
+        state: "running",
+        total: 2,
+        completed: 0,
+        progress: 0,
+        message: "Starting",
+        error: null,
+        session,
+        started_at: new Date().toISOString(),
+        finished_at: null,
+      };
+      socket.send(JSON.stringify({ type: "job", project_id: id, job }));
+    };
+  });
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "40 units left" })).toBeVisible();
+
+  const asked = page.waitForResponse("**/api/compute");
+  announce(0);
+  await asked;
+  Object.assign(account, { active_sessions: ["studio-1 (L4)"], machine: "running" });
+  announce(2.7);
+  await expect(page.getByRole("link", { name: /1 machine running/ })).toBeVisible();
+});
+
 test("a notebook opened elsewhere is not offered to be stopped", async ({ page }) => {
   const account = {
     connected: true,
@@ -94,6 +146,7 @@ test("a notebook opened elsewhere is not offered to be stopped", async ({ page }
   Object.assign(account, { active_sessions: [], machine: "unconfirmed" });
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.getByText("A machine may be starting or still running")).toBeVisible();
+  await expect(page.getByRole("link", { name: "A machine may be running" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop the machine" })).toBeVisible();
 });
 

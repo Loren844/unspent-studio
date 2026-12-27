@@ -8,7 +8,7 @@ import { plural, units } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { useStudio } from "@/state/studio";
 
-/** The balance, always in sight. Leads to the details on the home page. */
+/** The balance and any machine, always in sight. Leads to the details on the home page. */
 export function MachineStatus() {
   const { compute } = useStudio();
   if (!compute.data) {
@@ -18,14 +18,23 @@ export function MachineStatus() {
   }
   const { account } = compute.data;
   const running = account.active_sessions.length;
+  // Colab can take minutes to list a machine: an empty list does not mean that none is running.
+  const isUnconfirmed = account.machine === "unconfirmed";
   return (
     <Link
       href={`${routes.home}#machine`}
       className="flex min-h-8 shrink-0 items-center gap-2 rounded-sm text-sm underline-offset-4 hover:underline"
     >
-      {running > 0 && <span className="text-primary">{plural(running, "machine")} running</span>}
+      {isUnconfirmed ? (
+        <span className="text-destructive">A machine may be running</span>
+      ) : (
+        running > 0 && <span className="text-primary">{plural(running, "machine")} running</span>
+      )}
       <span
-        className={cn(!account.connected && "text-destructive", running > 0 && "max-sm:sr-only")}
+        className={cn(
+          !account.connected && "text-destructive",
+          (isUnconfirmed || running > 0) && "max-sm:sr-only",
+        )}
       >
         {describe(compute.data)}
       </span>

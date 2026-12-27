@@ -141,6 +141,11 @@ class RenderBatch:
     def _progress(self, message: str) -> None:
         """Called during start-up, which takes minutes and must stay cancellable."""
         self._context.report(message)
+        session = self._context.job.session
+        rate = self._provider.status().units_per_hour
+        if session is not None and rate and not session.units_per_hour:
+            # From here on a machine may exist: the interface asks again what is running.
+            self._context.replace(session=session.model_copy(update={"units_per_hour": rate}))
         self._context.check_cancelled()
 
     def _render(self, task: Task, index: int, total: int, limits: SessionLimits) -> bool:

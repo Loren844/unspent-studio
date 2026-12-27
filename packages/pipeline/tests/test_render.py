@@ -6,6 +6,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 from studio_core.compute.base import Gpu, NothingToStopError, StopNotConfirmedError
@@ -112,6 +113,28 @@ def test_an_unavailable_a100_falls_back_to_an_l4(make_studio: MakeStudio) -> Non
     assert job.session is not None
     assert job.session.gpu is Gpu.L4
     assert job.session.expected_minutes is not None
+
+
+def test_a_machine_is_announced_before_it_is_ready(
+    make_studio: MakeStudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    studio = make_studio()
+    project_id = add_project(studio, scenes=1)
+    begin = studio.provider.start
+    rates: list[float] = []
+
+    def start(*arguments: Any, **options: Any) -> None:
+        *_, progress = arguments
+        begin(*arguments, **options)
+        progress("Setting up the machine")
+        [job] = studio.jobs(project_id)
+        assert job.session is not None
+        rates.append(job.session.units_per_hour)
+
+    monkeypatch.setattr(studio.provider, "start", start)
+    assert finish(studio, render(studio, project_id, KEYFRAMES)).state is JobState.DONE
+    [rate] = rates
+    assert rate > 0
 
 
 def test_a_session_refused_before_it_started_stops_nothing(
