@@ -16,7 +16,8 @@ The code of this repository is MIT. It contains no model weights: they are downl
 | eSpeak NG, through kokoro-onnx | Pronunciation | GPL-3.0 |
 | FFmpeg | Assembly | LGPL or GPL, depending on your build. The one `start.sh` downloads when needed is GPL-3.0 |
 | Poppins | Captions | SIL Open Font License 1.1, bundled with its license |
-| Archivo | Web interface | SIL Open Font License 1.1, installed as a package |
+| Archivo | Web interface | SIL Open Font License 1.1, bundled with its license |
+| React, Next.js, Radix UI and others | Web interface | Mostly MIT, listed in [third-party-licenses.txt](../apps/web/out/third-party-licenses.txt) |
 
 ComfyUI, FFmpeg and eSpeak NG are installed separately and are not redistributed here.
 
