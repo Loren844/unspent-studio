@@ -14,15 +14,16 @@ from studio_cli import ffmpeg_build
 from studio_cli.main import app
 from studio_colab.api import CloudProject, RuntimeApi, load_api
 from studio_colab.cli import ColabCli, Usage
-from studio_core.compute.base import StopNotConfirmedError
+from studio_core.compute.base import Gpu, StopNotConfirmedError
 from studio_core.compute.fake import FakeProvider
 from studio_core.errors import StudioError
 from studio_core.fingerprints import voice_fingerprint
 from studio_core.media import ffmpeg
 from studio_core.schema import AssetState, Project, TimedAsset
 from studio_core.store import ProjectStore
-from studio_pipeline.jobs import JobFiles, JobKind, JobState, new_job
+from studio_pipeline.jobs import JobFiles, JobKind, JobState, SessionReport, new_job
 from studio_pipeline.settings import ProviderId, Settings
+from studio_pipeline.studio import Studio
 from typer.testing import CliRunner
 
 runner = CliRunner()
@@ -172,6 +173,26 @@ def test_a_machine_that_may_still_run_is_explained_once(
     output = run("keyframes", "tide-pools", "--yes", code=1)
     assert output.count("No L4 right now. Try again later.") == 1
     assert "stop not confirmed" in output
+
+
+def test_a_cancel_whose_stop_is_not_confirmed_says_so(
+    storyboard: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run("new", "Tide pools")
+    run("storyboard", "tide-pools", str(storyboard))
+
+    def cancel(studio: Studio, project_id: str) -> bool:
+        session = SessionReport(gpu=Gpu.L4, simulated=True, max_units=1, stopped=False)
+        changes = {"state": JobState.FAILED, "session": session, "error": "Still listed."}
+        job = new_job(project_id, JobKind.KEYFRAMES, 1).model_copy(update=changes)
+        JobFiles(studio.store.folder(project_id)).save(job)
+        return True
+
+    monkeypatch.setattr(Studio, "cancel_everything", cancel)
+    output = run("cancel", "tide-pools", code=1)
+    assert "Still listed." in output
+    assert "unspent stop" in output
+    assert "Stopped." not in output
 
 
 def test_the_colab_api_is_only_connected_after_a_yes(

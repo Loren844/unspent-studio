@@ -261,9 +261,10 @@ def _add_video_tools(
     ) -> Decision | Elicit[Decision]:
         quote = _current_video_quote(studio, project_id, quote_id)
         spent = "simulated, nothing is spent" if quote.simulated else "from your Colab balance"
+        fallback = ", or an L4 at a lower resolution" if quote.clips_gpu is Gpu.A100 else ""
         question = (
             f"Make the video '{project_id}' (about {quote.seconds:.0f} s): {quote.pictures} "
-            f"pictures and {quote.clips} clips, clips on an {quote.clips_gpu}. About "
+            f"pictures and {quote.clips} clips, clips on an {quote.clips_gpu}{fallback}. About "
             f"{quote.minutes:g} minutes of GPU and {quote.units:g} units ({spent}), "
             f"{max_units:g} units at most. It runs in the background, and the pictures are used "
             "without asking you again. Start?"
@@ -283,6 +284,9 @@ def _add_video_tools(
         user_confirmed: UserConfirmed = False,
     ) -> VideoView:
         """Do everything that is left, up to the MP4. Spends compute units. Returns at once.
+
+        The pictures become clips without being shown to the user first: tell them so. If they want
+        to choose, use render_keyframes and approve_keyframes instead.
 
         It goes on when this client is closed. Call it again after a failure: finished files are
         kept. If Colab has no GPU, it tries again every 10 minutes for an hour.

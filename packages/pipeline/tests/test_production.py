@@ -7,9 +7,9 @@ import pytest
 from studio_core.compute.base import Gpu
 from studio_core.compute.fake import Faults
 from studio_core.errors import ApprovalError, NotReadyError
-from studio_core.schema import AssetState
+from studio_core.schema import AssetState, Review, SceneDraft
 from studio_pipeline import production as production_module
-from studio_pipeline.jobs import JobKind, JobState
+from studio_pipeline.jobs import JobContext, JobKind, JobState, JobThread
 from studio_pipeline.production import Production, ProductionState
 from studio_pipeline.quotes import Approval, RenderKind
 from studio_pipeline.studio import Studio
@@ -132,6 +132,57 @@ def test_cancelling_stops_the_job_and_everything_after_it(make_studio: MakeStudi
     assert studio.jobs(project_id)[0].state is JobState.CANCELLED
     assert not studio.is_busy(project_id)
     assert not studio.cancel_everything(project_id)
+
+
+@pytest.mark.parametrize("kind", [JobKind.VOICE, JobKind.KEYFRAMES])
+def test_cancelling_a_job_that_ends_first_still_stops_the_video(
+    make_studio: MakeStudio, monkeypatch: pytest.MonkeyPatch, kind: JobKind
+) -> None:
+    studio = make_studio()
+    project_id = add_project(studio, scenes=1)
+    run = JobThread._run
+
+    def cancel_too_late(thread: JobThread) -> None:
+        if thread.job.kind is kind:
+            monkeypatch.setattr(JobContext, "check_cancelled", lambda _: None)
+            studio.cancel(project_id, thread.job_id)
+        run(thread)
+
+    monkeypatch.setattr(JobThread, "_run", cancel_too_late)
+    studio.start_video(project_id, approve(studio, project_id))
+    assert outcome(studio, project_id).state is ProductionState.CANCELLED
+    last = studio.jobs(project_id)[0]
+    assert (last.kind, last.state) == (kind, JobState.DONE)
+    assert studio.store.load(project_id).project.scenes[0].image.review is Review.PENDING
+
+
+def test_a_line_too_long_is_refused_before_any_picture(make_studio: MakeStudio) -> None:
+    studio = make_studio()
+    project_id = add_project(studio, scenes=1)
+    loaded = studio.store.load(project_id)
+    draft = SceneDraft(narration="word " * 40, image_prompt="A pool")
+    studio.edit(project_id, loaded.etag, scenes=[draft])
+    studio.start_video(project_id, approve(studio, project_id))
+    final = outcome(studio, project_id)
+    assert "too long" in (final.error or "")
+    assert [job.kind for job in studio.jobs(project_id)] == [JobKind.VOICE]
+
+
+@pytest.mark.media
+def test_a_new_narration_counts_the_clip_it_may_replace(make_studio: MakeStudio) -> None:
+    studio = make_studio()
+    project_id = add_project(studio, scenes=2)
+    studio.start_video(project_id, approve(studio, project_id))
+    assert outcome(studio, project_id).state is ProductionState.DONE
+    loaded = studio.store.load(project_id)
+    drafts = [
+        SceneDraft(id=scene.id, narration=scene.narration, image_prompt=scene.image_prompt)
+        for scene in loaded.project.scenes
+    ]
+    drafts[0].narration += " It says a little more now."
+    studio.edit(project_id, loaded.etag, scenes=drafts)
+    quote = studio.quote_video(project_id)
+    assert (quote.pictures, quote.clips, quote.clips_gpu) == (0, 1, Gpu.A100)
 
 
 def test_nothing_starts_without_a_matching_approval(make_studio: MakeStudio) -> None:

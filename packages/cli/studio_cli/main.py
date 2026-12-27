@@ -36,6 +36,7 @@ from studio_mcp.server import create_server
 from studio_pipeline.background import DetachedLauncher, Reply, Request, begin
 from studio_pipeline.capacity import SHORT_SECONDS
 from studio_pipeline.demo import DEMO_STORYBOARD, DEMO_TITLE, DEMO_TOPIC
+from studio_pipeline.jobs import JobState
 from studio_pipeline.quotes import RenderKind
 from studio_pipeline.settings import ProviderId, Settings
 from studio_pipeline.studio import Studio
@@ -467,12 +468,19 @@ def worker() -> None:
 def cancel(project_id: ProjectId) -> None:
     """Stop the work an assistant started for a project, and release its machine."""
     with open_studio() as studio:
+        ended = {job.id for job in studio.jobs(project_id) if job.state is not JobState.RUNNING}
         if not studio.cancel_everything(project_id):
             console.print("Nothing is running for this project.")
             return
         console.print("Stopping. Waiting until the machine is released...")
         while studio.is_busy(project_id):
             time.sleep(1)
+        for job in studio.jobs(project_id):
+            if job.id not in ended and job.session is not None and not job.session.stopped:
+                raise StudioError(
+                    job.error or "The machine may still be running.",
+                    hint="Run `uv run unspent stop` to release it.",
+                )
         console.print("Stopped. Finished files were kept.")
 
 

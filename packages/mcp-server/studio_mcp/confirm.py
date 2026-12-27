@@ -16,7 +16,6 @@ from mcp.server.mcpserver.resolve import Elicit
 from pydantic import BaseModel, Field
 
 READING_SECONDS = 1.0
-_FORGOTTEN_SECONDS = 600
 
 
 class Decision(BaseModel):
@@ -37,10 +36,9 @@ class Questions:
     ) -> Decision | Elicit[Decision]:
         """`subject` names what the question is about, to find its answer again."""
         if not self._answers_itself and _can_ask(context):
-            now = time.monotonic()
             # Recent protocols come here again with the answer: keep the time of the question.
-            if now - self._asked.get(subject, -_FORGOTTEN_SECONDS) >= _FORGOTTEN_SECONDS:
-                self._asked[subject] = now
+            if context.input_responses is None:
+                self._asked[subject] = time.monotonic()
             return Elicit(question, Decision)
         if not user_confirmed:
             raise ToolError(

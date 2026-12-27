@@ -391,8 +391,18 @@ class Studio:
         return self._close_if_orphaned(files, files.get(job_id))
 
     def cancel(self, project_id: str, job_id: str) -> Job:
-        """Ask a job to stop, whichever process runs it. The machine is released first."""
+        """Ask a job to stop, whichever process runs it. The machine is released first.
+
+        A video made in one go stops with it, even when this job ends before it can notice.
+        """
         job = self.job(project_id, job_id)
+        production = self.production(project_id)
+        if (
+            production is not None
+            and production.state is ProductionState.RUNNING
+            and job.started_at >= production.started_at
+        ):
+            ProductionFiles(self.store.folder(project_id)).request_cancel()
         if job.state is JobState.RUNNING:
             self._files(project_id).request_cancel(job_id)
         return job

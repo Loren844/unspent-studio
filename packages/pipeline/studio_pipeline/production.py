@@ -35,7 +35,7 @@ from studio_core.models import VIDEO_MODELS
 from studio_core.rules import scenes_needing_voice
 from studio_core.schema import AssetState, Model, Project, Review, Scene
 from studio_core.store import write_atomic
-from studio_core.timing import SCENE_TAIL_SECONDS, longest_scene_seconds, scene_seconds
+from studio_core.timing import SCENE_TAIL_SECONDS, longest_scene_seconds, plan_clip, scene_seconds
 
 from studio_pipeline.awake import kept_awake
 from studio_pipeline.jobs import Job, JobCancelled, JobState, MachineBusyError
@@ -82,7 +82,8 @@ def quote_video(
     clips: list[Task] = [
         _expected_clip(project, scene)
         for scene in project.scenes
-        if scene.video.state is not AssetState.DONE
+        # A finished clip is made again if the new recording lasts longer or shorter.
+        if scene.video.state is not AssetState.DONE or scene.voice.state is not AssetState.DONE
     ]
     clips_gpu = gpu or default_gpu(clips)
     estimates = [
@@ -310,6 +311,9 @@ class ProductionThread:
         studio, project_id = self._studio, self._project_id
         if scenes_needing_voice(self._project()):
             self._run_job("Recording the narration", lambda: studio.start_voice(project_id))
+        for scene in self._project().scenes:
+            # Raises when a line is too long for a clip, before any picture is paid for.
+            plan_clip(scene)
         if self._has_work(RenderKind.KEYFRAMES):
             self._render(RenderKind.KEYFRAMES, None)
         self._approve_pictures()
@@ -327,6 +331,7 @@ class ProductionThread:
 
     def _approve_pictures(self) -> None:
         """The person agreed to a video made without looking at its pictures first."""
+        self._check_cancelled()
         seen = {
             scene.id: scene.image.fingerprint
             for scene in self._project().scenes

@@ -3,6 +3,7 @@ import json
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Literal
 
 import pytest
@@ -247,6 +248,33 @@ def test_an_application_that_answers_by_itself_is_not_believed(
             assert len(application.questions) == 1
 
     asyncio.run(scenario())
+
+
+def test_a_person_who_takes_their_time_is_believed(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [0.0]
+    monkeypatch.setattr(confirm, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    monkeypatch.setattr(confirm, "READING_SECONDS", 1)
+
+    class SlowPerson(Person):
+        async def __call__(self, *arguments: Any) -> ElicitResult:
+            clock[0] += 1200
+            return await super().__call__(*arguments)
+
+    async def scenario() -> None:
+        async with connect(studio, SlowPerson(), "auto") as assistant:
+            await assistant.write_project()
+            cost = await assistant.call("estimate_cost", project_id="tide-pools", kind="keyframes")
+            await assistant.call(
+                "render_keyframes",
+                project_id="tide-pools",
+                quote_id=cost["quote_id"],
+                max_units=cost["suggested_max_units"],
+            )
+
+    asyncio.run(scenario())
+    studio.finish()
 
 
 def test_a_client_that_cannot_ask_must_relay_an_agreement(studio: Studio) -> None:
