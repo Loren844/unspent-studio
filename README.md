@@ -48,6 +48,8 @@ It writes the script, records the voice, shows you the pictures and edits the vi
 | A 30-second short | 0.9 to 1.5 units | 2.8 to 3.5 units |
 | **200 units, a month of Google AI Pro** | **130 to 220 shorts** (65 to 110 min) | **55 to 70 shorts** (28 to 35 min) |
 
+Google AI Plus, the cheaper plan, comes with 50 units: enough for 33 to 55 of these shorts on an L4. The studio has not been tested with that plan yet.
+
 These are estimates, computed from [speeds measured on real sessions](docs/colab.md#cost), for shorts where you keep every first take. Very short videos cost more per second: one of 12 seconds took 0.58 units and 15 minutes on an L4.
 
 Clips use an A100 unless you choose the L4. They are sharper, but Colab often has no A100, and the studio then falls back to an L4. The home page shows how much video your balance covers, and you see an estimate before each step.
