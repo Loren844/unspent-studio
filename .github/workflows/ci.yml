@@ -44,8 +44,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      # Installs the pnpm version named in package.json.
-      - run: corepack enable
+      # Corepack reads package.json from the current folder only: without this, commands run
+      # from the root would use the latest pnpm instead of the version named in apps/web.
+      - run: corepack enable && corepack prepare --activate
+        working-directory: apps/web
       - run: pnpm -C apps/web install --frozen-lockfile
       - run: pnpm -C apps/web check
       - run: pnpm -C apps/web build

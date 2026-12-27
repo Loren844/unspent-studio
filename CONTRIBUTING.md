@@ -11,6 +11,8 @@ pnpm -C apps/web install
 
 You also need Node.js 22+, pnpm, FFmpeg, and `sshd` for the Colab driver tests.
 
+If your pnpm comes from Corepack, run `corepack prepare --activate` in `apps/web` first, so that it uses the version this project expects.
+
 ## Checks
 
 ```bash
