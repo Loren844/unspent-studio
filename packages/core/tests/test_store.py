@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -194,6 +195,16 @@ def test_a_failed_write_leaves_the_previous_file(
     with pytest.raises(OSError, match="disk full"):
         write_atomic(path, b"new")
     assert path.read_bytes() == b"old"
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_threads_can_write_the_same_file(tmp_path: Path) -> None:
+    path = tmp_path / "shared.json"
+    contents = [str(number).encode() * 5000 for number in range(4)]
+    with ThreadPoolExecutor(len(contents)) as pool:
+        for written in [pool.submit(write_atomic, path, data) for data in contents * 25]:
+            written.result()
+    assert path.read_bytes() in contents
     assert list(tmp_path.iterdir()) == [path]
 
 

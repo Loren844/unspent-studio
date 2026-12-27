@@ -15,6 +15,7 @@ the merge possible, and what tells an interrupted write from a hand edit.
 import hashlib
 import os
 import re
+import secrets
 import shutil
 import unicodedata
 from collections.abc import Callable, Iterator
@@ -51,7 +52,8 @@ class LoadedProject:
 def write_atomic(path: Path, data: bytes) -> None:
     """Replace `path` in one step, so a crash leaves either the old or the new content."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    # Unique per call: threads of one process also write the same file at the same time.
+    temporary = path.with_name(f".{path.name}.{secrets.token_hex(6)}.tmp")
     try:
         with temporary.open("wb") as handle:
             handle.write(data)
