@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from studio_core.errors import ConflictError, InvalidProjectError, NotFoundError
+from studio_core.models import ImageModelChoice
 from studio_core.schema import AssetState, Project, Review
 from studio_core.store import LoadedProject, ProjectStore, slugify, write_atomic
 
@@ -235,3 +236,18 @@ def test_placeholders_are_pending_again_for_a_real_provider(
     assert real.scenes[0].image.review is Review.PENDING
     assert [scene.video.state for scene in real.scenes] == [pending, pending, done]
     assert real.export.state is pending
+
+
+def test_a_project_with_a_picture_model_in_each_scene_still_opens(
+    store: ProjectStore, finished: LoadedProject
+) -> None:
+    path = finished.root / "project.json"
+    store.update("tide-pools", lambda p: setattr(p, "image_model", ImageModelChoice.FLUX2_KLEIN))
+    current = store.load("tide-pools").project
+    data = json.loads(path.read_text())
+    del data["image_model"]
+    for scene in data["scenes"]:
+        scene["image_model"] = "flux2-klein-4b"
+    path.write_text(json.dumps(data))
+    assert store.load("tide-pools").project.scenes == current.scenes
+    assert store.load("tide-pools").project.image_model is ImageModelChoice.FLUX2_KLEIN

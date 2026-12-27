@@ -142,6 +142,24 @@ class Project(Model):
     scenes: Annotated[list[Scene], Field(max_length=30)] = Field(default_factory=list)
     export: TimedAsset = Field(default_factory=TimedAsset)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _read_model_kept_per_scene(cls, data: object) -> object:
+        """Early versions kept the picture model in each scene. They only had one."""
+        if not isinstance(data, dict) or not isinstance(data.get("scenes"), list):
+            return data
+        scenes = data["scenes"]
+        models = [s["image_model"] for s in scenes if isinstance(s, dict) and "image_model" in s]
+        if not models:
+            return data
+        kept = [
+            {key: value for key, value in scene.items() if key != "image_model"}
+            if isinstance(scene, dict)
+            else scene
+            for scene in scenes
+        ]
+        return {"image_model": models[0], **data, "scenes": kept}
+
     @model_validator(mode="after")
     def _scenes_are_consistent(self) -> Self:
         ids = [scene.id for scene in self.scenes]
