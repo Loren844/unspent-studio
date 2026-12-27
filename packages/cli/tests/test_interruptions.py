@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 import pytest
 from studio_core.schema import SceneDraft
+from studio_pipeline.background import Reply, Request, Work
 from studio_pipeline.factory import build_studio
 from studio_pipeline.jobs import JobState
 from studio_pipeline.quotes import RenderKind
@@ -111,6 +112,35 @@ def test_work_goes_on_without_the_client_until_it_is_cancelled(studio: Studio, e
     assert final.state is JobState.CANCELLED
     assert final.session
     assert final.session.stopped
+
+
+def test_the_output_of_a_library_does_not_disturb_work_in_the_background(tmp_path: Path) -> None:
+    # Written to the file descriptor itself, as C libraries and child processes do.
+    noisy = """
+import os, pathlib, time
+import studio_cli.main as m
+begin, finish = m.begin, m.Studio.finish
+def noisy_begin(*arguments):
+    os.write(1, b"Loading\\n")
+    return begin(*arguments)
+def noisy_finish(studio):
+    while not pathlib.Path(os.environ["UNSPENT_HOME"], "gone").exists():
+        time.sleep(0.05)
+    os.write(1, b"Loaded\\n")
+    finish(studio)
+m.begin, m.Studio.finish = noisy_begin, noisy_finish
+m.app()
+"""
+    worker = unspent(tmp_path, "worker", launch=noisy)
+    assert worker.stdin
+    assert worker.stdout
+    worker.stdin.write(Request(project_id="missing", work=Work.VOICE).model_dump_json())
+    worker.stdin.close()
+    reply = Reply.model_validate_json(worker.stdout.readline())
+    assert "missing" in (reply.error or "")
+    worker.stdout.close()
+    (tmp_path / "gone").touch()
+    assert worker.wait(timeout=20) == 0
 
 
 @pytest.mark.parametrize("pause", [0, 0.002, 0.05])

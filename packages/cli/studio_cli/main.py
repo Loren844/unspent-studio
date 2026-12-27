@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 import webbrowser
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 from types import FrameType
@@ -454,13 +455,18 @@ def worker() -> None:
     """Do the work described on standard input. The MCP server starts this in the background."""
     console.stderr = True
     request = Request.model_validate_json(sys.stdin.read())
+    # The server reads one line, then closes its end. What a library or a child process prints must
+    # not get into that line, nor end the work with a broken pipe later: it goes to the log.
+    answer = os.fdopen(os.dup(sys.stdout.fileno()), "w")
+    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
     with open_studio() as studio:
         try:
             reply = Reply(job=begin(studio, request))
         except StudioError as error:
             reply = Reply(error=error.message, hint=error.hint)
-        # The server may be gone from here on: this is the only line it reads.
-        typer.echo(reply.model_dump_json())
+        # The server may already be gone: the work goes on without it.
+        with suppress(BrokenPipeError), answer:
+            answer.write(reply.model_dump_json() + "\n")
         studio.finish()
 
 
