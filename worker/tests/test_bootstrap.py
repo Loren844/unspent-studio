@@ -1,6 +1,8 @@
 """The VM setup survives a download that breaks off."""
 
 import importlib.util
+import io
+import json
 import subprocess
 from pathlib import Path
 
@@ -65,3 +67,18 @@ def test_a_download_that_never_works_names_the_file(
         bootstrap.download("org/model", "abc", "split_files/vae/tiny.safetensors", {})
 
     assert len(calls) == bootstrap.DOWNLOAD_ATTEMPTS
+
+
+def test_any_failure_is_reported_at_once(vm: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(names: list[str], token: str) -> None:
+        raise KeyError(names[0])
+
+    monkeypatch.setattr(bootstrap, "STATUS", vm / "status.json")
+    monkeypatch.setattr(bootstrap, "run", lambda *_, **__: None)
+    monkeypatch.setattr(bootstrap, "download_models", fail)
+    monkeypatch.setattr("sys.argv", ["bootstrap.py", "unknown-model"])
+    monkeypatch.setattr("sys.stdin", io.StringIO("\n"))
+    with pytest.raises(KeyError):
+        bootstrap.main()
+    status = json.loads((vm / "status.json").read_text())
+    assert status == {"state": "failed", "message": "KeyError('unknown-model')"}

@@ -150,8 +150,11 @@ def main() -> None:
         report("running", "Starting ComfyUI")
         start_comfyui()
         report("ready", "Ready")
-    except (subprocess.CalledProcessError, RuntimeError, OSError) as error:
-        report("failed", str(error))
+    except Exception as error:
+        # Whatever it is: without this, the studio would pay for a VM that does nothing for the
+        # 30 minutes it gives the setup.
+        is_expected = isinstance(error, (subprocess.CalledProcessError, RuntimeError, OSError))
+        report("failed", str(error) if is_expected else repr(error))
         raise
 
 
