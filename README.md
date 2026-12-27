@@ -17,7 +17,7 @@
 
 </div>
 
-Give it a topic. The chatbot you already use writes the script — **no LLM API key, no cloud TTS bill, no video subscription**. Your machine records the voice and edits a `1080x1920` short with word-by-word captions. A temporary Colab GPU renders original pictures and clips, only after you approve the cost and every picture.
+Give it a topic. The chatbot you already use writes the script — **no LLM API key, no cloud TTS bill, no video subscription**. Your machine records the voice and edits a `1080x1920` short with word-by-word captions. A temporary Colab GPU renders original pictures and clips, only after you approve the cost.
 
 ## Quick start
 
@@ -39,7 +39,7 @@ That is all. The first start installs what is missing, asks you to sign in to Go
 - **No extra API keys:** paste a script from Gemini, ChatGPT or Claude, or let Claude Code, Codex, Cursor or VS Code drive the whole studio over [MCP](docs/mcp.md).
 - **Local voice, music and captions:** 18 built-in Kokoro voices in 6 languages, local voice cloning with Qwen3-TTS, background music mixing, and word-by-word `Pop` or `Clean` captions.
 - **Three ways to work:** storyboard web UI, MCP server for AI assistants, and CLI (`uv run unspent --help`).
-- **You approve twice:** the cost estimate and unit cap before a GPU starts, and each keyframe before it becomes a clip.
+- **You stay in control:** you approve the cost estimate and unit cap before a GPU starts, and each keyframe before it becomes a clip. When an assistant makes a whole video in the background, you agree once, and the pictures are approved for you.
 - **Resumable and self-stopping:** hash-addressed files mean nothing is rendered twice; a lease watchdog on the Colab VM releases it if your computer disconnects or hits your limit.
 
 <div align="center">
@@ -86,7 +86,7 @@ flowchart LR
   D -. Colab GPU .- F
 ```
 
-- **You approve twice:** the cost before anything is spent, and each picture before it becomes a clip.
+- **You approve twice:** the cost before anything is spent, and each picture before it becomes a clip. Only a video made in the background by an assistant skips the second one, and it says so when it asks.
 - **Nothing is rendered twice:** cut the connection at scene 6 and it resumes at scene 6. Change one prompt and only that scene is made again.
 - **The GPU does not stay on:** the VM is stopped after each batch and the stop is checked. If your computer disappears, a watchdog on the VM releases it and enforces your unit limit.
 - **Nothing is exposed:** the connection is a private SSH tunnel. There is no public URL, no account and no telemetry.

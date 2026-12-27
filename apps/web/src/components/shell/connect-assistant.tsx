@@ -35,7 +35,7 @@ export function ConnectAssistant() {
         open={open}
         onOpenChange={setOpen}
         title="Connect an AI"
-        description="Ask for a video in Claude Code, Codex, Cursor or VS Code. It writes the script and runs every step here. You approve the costs and the pictures."
+        description="Ask for a video in Claude Code, Codex, Cursor or VS Code. It writes the script and runs every step here. You approve the cost first, and the pictures too if you ask to see them."
         className="max-w-xl"
       >
         <Instructions />
