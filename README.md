@@ -2,7 +2,7 @@
 
 # Unspent Studio
 
-**Turn the Colab compute units you already pay for into captioned vertical videos.**
+**Google AI Pro comes with 200 Colab compute units every month. Turn yours into videos.**
 
 [![CI](https://github.com/upoulin/unspent-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/upoulin/unspent-studio/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -26,7 +26,7 @@ cd unspent-studio
 That is all. The first start installs what is missing, asks you to sign in to Google, and opens the studio in your browser. Once connected, it opens right away.
 
 - **Just looking?** Answer no to the sign-in. The whole studio works in the browser, with placeholder pictures and nothing to pay.
-- **For real videos,** you need a paid Google plan with Colab compute units. The free tier is not supported.
+- **For real videos,** you need a paid Google plan with Colab compute units, such as [Google AI Pro](https://support.google.com/googleone/answer/14534406). The free tier is not supported.
 - **Systems:** tested on Linux. macOS, and Windows through [WSL2](https://learn.microsoft.com/windows/wsl/install), should work but have not been tested yet.
 
 ![The storyboard editor, with a keyframe waiting for approval](docs/media/storyboard.jpg)
@@ -46,9 +46,9 @@ It writes the script, records the voice, shows you the pictures and edits the vi
 | | Clips on an L4 | Clips on an A100 |
 |---|---|---|
 | A 30-second short | 0.9 to 1.5 units | 2.8 to 3.5 units |
-| **Finished video for 100 units** | **2,000 to 3,300 seconds** (33 to 55 min) | **840 to 1,050 seconds** (14 to 17 min) |
+| **200 units, a month of Google AI Pro** | **130 to 220 shorts** (65 to 110 min) | **55 to 70 shorts** (28 to 35 min) |
 
-These are estimates, computed from [speeds measured on real sessions](docs/colab.md#cost), for 30-second shorts where you keep every first take. Very short videos cost more per second: one of 12 seconds took 0.58 units and 15 minutes on an L4.
+These are estimates, computed from [speeds measured on real sessions](docs/colab.md#cost), for shorts where you keep every first take. Very short videos cost more per second: one of 12 seconds took 0.58 units and 15 minutes on an L4.
 
 Clips use an A100 unless you choose the L4. They are sharper, but Colab often has no A100, and the studio then falls back to an L4. The home page shows how much video your balance covers, and you see an estimate before each step.
 
