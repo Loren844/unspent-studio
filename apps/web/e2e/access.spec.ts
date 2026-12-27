@@ -22,6 +22,11 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole("dialog")).toBeVisible();
     await expectAccessible(page);
 
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Connect an AI" }).click();
+    await expect(page.getByRole("link", { name: "Add to Cursor" })).toBeVisible();
+    await expectAccessible(page);
+
     for (const screen of ["storyboard", "voice", "render"]) {
       await page.goto(`/${screen}/?project=${id}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeAttached();

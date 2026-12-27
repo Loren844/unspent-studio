@@ -1,4 +1,5 @@
 import type {
+  AssistantServer,
   Catalogue,
   ClonedVoice,
   Compute,
@@ -112,6 +113,8 @@ export const fileUrl = (projectId: string, path: string) =>
 
 export const api = {
   catalogue: () => json<Catalogue>("GET", "/catalogue"),
+
+  assistant: () => json<AssistantServer>("GET", "/assistant"),
 
   compute: () => json<Compute>("GET", "/compute"),
   stopCompute: () => json<Compute>("POST", "/compute/stop"),

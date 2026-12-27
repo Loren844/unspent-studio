@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { ConnectAssistant } from "@/components/shell/connect-assistant";
 import { Logo } from "@/components/shell/logo";
 import { MachineStatus } from "@/components/shell/machine-status";
 import { cn } from "@/lib/cn";
@@ -44,6 +45,7 @@ export function Header({ projectId }: { projectId: string | null }) {
         {tabs.map((tab) => (
           <TabLink key={tab.label} {...tab} />
         ))}
+        <ConnectAssistant />
       </nav>
       <MachineStatus />
     </header>

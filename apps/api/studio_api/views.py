@@ -1,6 +1,8 @@
 """Request and response bodies. `apps/web/src/lib/api-types.ts` mirrors this file."""
 
+import shutil
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -132,6 +134,21 @@ class ComputeView(BaseModel):
     simulated: bool
     account: Account
     capacities: tuple[Capacity, ...]
+
+
+class AssistantServer(BaseModel):
+    """How an assistant on this computer starts the MCP server of this studio."""
+
+    command: str
+    args: list[str]
+
+    @classmethod
+    def build(cls) -> "AssistantServer":
+        root = str(Path(__file__).resolve().parents[3])
+        # Applications opened from a desktop often have a shorter PATH than a terminal.
+        command = shutil.which("uv") or "uv"
+        run = ["run", "--quiet", "--no-dev", "--directory", root]
+        return cls(command=command, args=[*run, "unspent", "mcp"])
 
 
 class PresetView(BaseModel):

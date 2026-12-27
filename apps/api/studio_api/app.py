@@ -26,6 +26,7 @@ from studio_pipeline.studio import Studio
 from studio_api.events import watch
 from studio_api.guard import LoopbackOnly
 from studio_api.views import (
+    AssistantServer,
     Catalogue,
     ClonedVoiceView,
     ComputeView,
@@ -241,6 +242,10 @@ def _system(studio: Studio) -> APIRouter:
     @router.get("/catalogue")
     def catalogue() -> Catalogue:
         return Catalogue.build()
+
+    @router.get("/assistant")
+    def assistant() -> AssistantServer:
+        return AssistantServer.build()
 
     @router.get("/compute")
     def compute() -> ComputeView:

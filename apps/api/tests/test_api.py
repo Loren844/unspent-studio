@@ -188,6 +188,13 @@ def test_the_web_ui_is_served_from_the_same_origin(client: TestClient) -> None:
     assert compute["capacities"] == []
 
 
+def test_an_assistant_is_told_how_to_start_this_studio(client: TestClient) -> None:
+    server = client.get("/api/assistant").json()
+    assert server["args"][-2:] == ["unspent", "mcp"]
+    folder = Path(server["args"][server["args"].index("--directory") + 1])
+    assert (folder / "start.sh").is_file()
+
+
 @pytest.mark.media
 def test_another_music_track_gets_another_address(
     client: TestClient, project: dict[str, Any], tmp_path: Path

@@ -39,7 +39,7 @@ That is all. The first start installs what is missing, asks you to sign in to Go
 
 > Make a 30 second video about why tide pools are worth a second look.
 
-It writes the script, records the voice, shows you the pictures and edits the video. It still asks you before spending units. Connect Google with `./start.sh` first, or [try it with placeholder pictures](docs/mcp.md). [Antigravity and other MCP clients](docs/mcp.md) work too, and so does the terminal: `uv run unspent --help`.
+It writes the script, records the voice, shows you the pictures and edits the video. It still asks you before spending units. Connect Google with `./start.sh` first, or [try it with placeholder pictures](docs/mcp.md). For Codex, Cursor, VS Code and [other MCP clients](docs/mcp.md), choose **Connect an AI** at the top of the studio. The terminal works as well: `uv run unspent --help`.
 
 ## What it costs
 

@@ -203,6 +203,12 @@ export interface Job {
   finished_at: string | null;
 }
 
+/** How an assistant on this computer starts the MCP server of this studio. */
+export interface AssistantServer {
+  command: string;
+  args: string[];
+}
+
 export interface Compute {
   provider: string;
   simulated: boolean;
