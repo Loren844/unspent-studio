@@ -116,6 +116,8 @@ class ColabProvider:
         self._key_path = state_folder / "ssh" / "id_ed25519"
         self._measurements = estimates.Measurements(state_folder / "colab-measurements.json")
         self._record: SessionRecord | None = None
+        self._ended = SessionStatus(SessionState.STOPPED)
+        """The last session stopped here: a failed start stops it before the caller asks."""
         self._state = SessionState.STOPPED
         self._tunnel: Tunnel | None = None
         self._comfy: Comfy | None = None
@@ -198,6 +200,7 @@ class ColabProvider:
             progress("Releasing the machine of an earlier session")
             self._release(leftover)
             self._forget_record()
+        self._ended = SessionStatus(SessionState.STOPPED)
         progress("Checking the unit balance")
         self._affordable = self._affordable_units(limits)
         began = time.time()
@@ -231,10 +234,11 @@ class ColabProvider:
         self._record = None
         self._state = SessionState.STOPPED
         if record is None:
-            return SessionStatus(SessionState.STOPPED)
+            return self._ended
         final = _describe(record, SessionState.STOPPED)
         self._release(record)
         self._forget_record()
+        self._ended = final
         return final
 
     # Tasks
@@ -405,7 +409,10 @@ class ColabProvider:
                 if self._cell.poll() is not None:
                     break
                 self._sleep(0.5)
-        raise ComputeError("The watchdog did not start, so the VM was released.")
+        raise ComputeError(
+            "The watchdog did not start, so the VM was released.",
+            hint="New Colab machines sometimes do not answer. Run the step again.",
+        )
 
     def _connect(self, progress: Progress) -> None:
         progress("Opening the private connection")

@@ -546,6 +546,11 @@ def test_a_vm_without_a_watchdog_is_never_kept(colab: FakeColab, provider: Colab
     with pytest.raises(ComputeError, match="watchdog did not start"):
         start(provider)
     assert colab.state["sessions"] == []
+    # The caller stops it again, and has to learn what the failed start cost.
+    ended = provider.stop()
+    assert ended.gpu is Gpu.L4
+    assert ended.elapsed_seconds > 0
+    assert ended.units_per_hour > 0
 
 
 def test_sessions_opened_by_the_user_are_left_alone(
