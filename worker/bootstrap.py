@@ -22,6 +22,8 @@ STATUS = ROOT / "status.json"
 COMFY_TAG = "v0.49.0"
 COMFY_PORT = 8188
 PARALLEL_DOWNLOADS = 4
+DOWNLOAD_ATTEMPTS = 4
+RETRY_SECONDS = 5
 SPARE_DISK_BYTES = 15 * 10**9
 SERVER_START_SECONDS = 180
 
@@ -58,7 +60,19 @@ def download(repo: str, revision: str, name: str, environment: dict[str, str]) -
         return
     staging = ROOT / "downloads" / repo.replace("/", "--")
     hf = ["uvx", "--quiet", "--from", "huggingface_hub[hf_xet]", "hf", "download"]
-    run(*hf, repo, name, "--revision", revision, "--local-dir", staging, environment=environment)
+    command = [*hf, repo, name, "--revision", revision, "--local-dir", staging]
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        try:
+            run(*command, environment=environment)
+            break
+        except subprocess.CalledProcessError:
+            if attempt == DOWNLOAD_ATTEMPTS:
+                raise RuntimeError(
+                    f"{Path(name).name} could not be downloaded from Hugging Face "
+                    f"after {DOWNLOAD_ATTEMPTS} attempts"
+                ) from None
+            print(f"Download of {name} failed, trying again", flush=True)
+            time.sleep(RETRY_SECONDS)
     target.parent.mkdir(parents=True, exist_ok=True)
     (staging / name).replace(target)
 
