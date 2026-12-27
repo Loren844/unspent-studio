@@ -42,8 +42,11 @@ export function VoicePicker({ language, current, clones }: VoicePickerProps) {
   const builtIn = catalogue.data?.voices.filter((voice) => voice.language === language) ?? [];
 
   const [text, setText] = useState((firstLine ?? SAMPLES[language]).slice(0, MAX_PREVIEW));
-  const [choice, setChoice] = useState<Pick<VoiceConfig, "engine" | "voice"> | null>(current);
-  const [speed, setSpeed] = useState(current?.speed ?? 1);
+  // Null until the user picks something else: the voice of the project can also change elsewhere.
+  const [picked, setPicked] = useState<Pick<VoiceConfig, "engine" | "voice"> | null>(null);
+  const [pickedSpeed, setPickedSpeed] = useState<number | null>(null);
+  const choice = picked ?? current;
+  const speed = pickedSpeed ?? current?.speed ?? 1;
   const preview = usePreview();
 
   const playState = (id: string): PlayState => {
@@ -54,7 +57,7 @@ export function VoicePicker({ language, current, clones }: VoicePickerProps) {
     id,
     isSelected: choice?.voice === id,
     isCurrent: current?.voice === id,
-    onSelect: () => setChoice({ engine, voice: id }),
+    onSelect: project ? () => setPicked({ engine, voice: id }) : null,
     playState: playState(id),
     onPlay: () => void preview.play(text, language, { engine, voice: id, speed }),
     onStop: preview.stop,
@@ -84,7 +87,7 @@ export function VoicePicker({ language, current, clones }: VoicePickerProps) {
             max={1.4}
             step={0.05}
             value={speed}
-            onChange={(event) => setSpeed(event.target.valueAsNumber)}
+            onChange={(event) => setPickedSpeed(event.target.valueAsNumber)}
             className="h-10 w-full"
           />
         </Field>
@@ -136,7 +139,7 @@ export function VoicePicker({ language, current, clones }: VoicePickerProps) {
               voice={voice}
               isUsed={current?.voice === voice.id}
               onDeleted={async () => {
-                if (choice?.voice === voice.id) setChoice(null);
+                if (picked?.voice === voice.id) setPicked(null);
                 await clones.reload();
               }}
             />
@@ -144,7 +147,15 @@ export function VoicePicker({ language, current, clones }: VoicePickerProps) {
         ))}
       </fieldset>
 
-      {project && choice && <UseVoiceBar voice={{ ...choice, speed }} />}
+      {project && choice && (
+        <UseVoiceBar
+          voice={{ engine: choice.engine, voice: choice.voice, speed }}
+          onApplied={() => {
+            setPicked(null);
+            setPickedSpeed(null);
+          }}
+        />
+      )}
     </>
   );
 }

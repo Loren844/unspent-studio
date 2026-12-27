@@ -1,15 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { JobStrip } from "@/components/shell/job-strip";
 import { ProjectGate } from "@/components/shell/project-gate";
 import { CloneForm } from "@/components/voice/clone-form";
 import { VoicePicker } from "@/components/voice/voice-picker";
+import { Button } from "@/components/ui/button";
 import { Field, NativeSelect } from "@/components/ui/field";
+import { Notice } from "@/components/ui/notice";
 import { api } from "@/lib/api";
 import type { Language, VoiceConfig } from "@/lib/api-types";
 import { isLanguage, LANGUAGES } from "@/lib/languages";
+import { routes } from "@/lib/routes";
 import { useProject, useProjectContext } from "@/state/project";
 import { useResource } from "@/state/resource";
 
@@ -45,11 +49,25 @@ function StandaloneLab() {
 }
 
 function ProjectLab() {
-  const { language, voice } = useProject().view.project;
+  const { id, view, draft } = useProject();
+  const { language, voice } = view.project;
+  const { language: unsaved } = draft.settings;
   return (
     <>
       <JobStrip />
-      <Lab language={language} current={voice} />
+      <Lab language={language} current={voice}>
+        {/* Saving another language also replaces a built-in voice, even one just chosen here. */}
+        {unsaved !== language && (
+          <Notice
+            title={`The change to ${LANGUAGES[unsaved]} is not saved yet`}
+            detail={`These voices are for ${LANGUAGES[language]}. Save the storyboard, then choose a voice.`}
+          >
+            <Button asChild variant="secondary" size="sm">
+              <Link href={routes.storyboard(id)}>Go and save it</Link>
+            </Button>
+          </Notice>
+        )}
+      </Lab>
     </>
   );
 }

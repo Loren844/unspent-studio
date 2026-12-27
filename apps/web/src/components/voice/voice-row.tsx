@@ -16,7 +16,8 @@ interface VoiceRowProps {
   /** Already the voice of the project. */
   isCurrent: boolean;
   disabled?: boolean;
-  onSelect: () => void;
+  /** Null outside a project, where voices are only listened to. */
+  onSelect: (() => void) | null;
   playState: PlayState;
   canPlay: boolean;
   onPlay: () => void;
@@ -39,6 +40,12 @@ export function VoiceRow({
   children,
 }: VoiceRowProps) {
   const isIdle = playState === "idle";
+  const text = (
+    <>
+      <span className="min-w-20 font-medium wrap-anywhere">{name}</span>
+      <span className="text-muted-foreground">{description}</span>
+    </>
+  );
   return (
     <div
       className={cn(
@@ -60,19 +67,22 @@ export function VoiceRow({
           {isIdle ? "Play" : "Stop"} {name}
         </span>
       </Button>
-      <label className="flex min-h-9 min-w-0 flex-1 items-center gap-3">
-        <input
-          type="radio"
-          name="voice"
-          value={id}
-          disabled={disabled}
-          checked={isSelected}
-          onChange={onSelect}
-          className="size-4 shrink-0"
-        />
-        <span className="min-w-20 font-medium wrap-anywhere">{name}</span>
-        <span className="text-muted-foreground">{description}</span>
-      </label>
+      {onSelect ? (
+        <label className="flex min-h-9 min-w-0 flex-1 items-center gap-3">
+          <input
+            type="radio"
+            name="voice"
+            value={id}
+            disabled={disabled}
+            checked={isSelected}
+            onChange={onSelect}
+            className="size-4 shrink-0"
+          />
+          {text}
+        </label>
+      ) : (
+        <p className="flex min-h-9 min-w-0 flex-1 items-center gap-3">{text}</p>
+      )}
       {isCurrent && <span className="text-sm text-primary">In use</span>}
       {children}
     </div>

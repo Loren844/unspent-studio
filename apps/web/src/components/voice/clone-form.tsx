@@ -19,7 +19,7 @@ const MIN_SECONDS = 3;
 const MAX_SECONDS = 30;
 
 interface CloneFormProps {
-  /** Suggested language of the recording. */
+  /** Suggested language of the recording, until another one is chosen. */
   language: Language;
   onAdded: () => Promise<void>;
 }
@@ -28,12 +28,13 @@ export function CloneForm({ language: suggested, onAdded }: CloneFormProps) {
   const { catalogue } = useStudio();
   const [sample, setSample] = useState<File | null>(null);
   const [name, setName] = useState("");
-  const [language, setLanguage] = useState<Language>(canClone(suggested) ? suggested : "en");
+  const [chosenLanguage, setChosenLanguage] = useState<Language | null>(null);
   const [transcript, setTranscript] = useState("");
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [added, setAdded] = useState<string | null>(null);
+  const language = chosenLanguage ?? (canClone(suggested) ? suggested : "en");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -91,7 +92,7 @@ export function CloneForm({ language: suggested, onAdded }: CloneFormProps) {
           <NativeSelect
             id="clone-language"
             value={language}
-            onChange={({ target }) => isLanguage(target.value) && setLanguage(target.value)}
+            onChange={({ target }) => isLanguage(target.value) && setChosenLanguage(target.value)}
           >
             {Object.entries(LANGUAGES)
               .filter(([id]) => isLanguage(id) && canClone(id))

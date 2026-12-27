@@ -9,8 +9,13 @@ import type { VoiceConfig } from "@/lib/api-types";
 import { plural } from "@/lib/format";
 import { useProject } from "@/state/project";
 
+interface UseVoiceBarProps {
+  voice: VoiceConfig;
+  onApplied: () => void;
+}
+
 /** Applies the chosen voice to the project, and says what that discards. */
-export function UseVoiceBar({ voice }: { voice: VoiceConfig }) {
+export function UseVoiceBar({ voice, onApplied }: UseVoiceBarProps) {
   const { id, view, receive } = useProject();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -26,6 +31,7 @@ export function UseVoiceBar({ voice }: { voice: VoiceConfig }) {
       // this page was opened is kept.
       const { etag } = await api.project(id);
       receive(await api.editProject(id, { etag, settings: { voice } }));
+      onApplied();
     } catch (failure) {
       setError(toApiError(failure));
     } finally {
