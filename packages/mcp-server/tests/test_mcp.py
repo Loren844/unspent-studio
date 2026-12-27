@@ -3,7 +3,7 @@ import json
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 from mcp import Client
@@ -12,6 +12,7 @@ from mcp_types import ElicitRequestFormParams, ElicitRequestParams, ElicitResult
 from studio_core.compute.fake import FakeProvider
 from studio_core.media import probe
 from studio_core.schema import VoiceEngineId
+from studio_mcp import confirm
 from studio_mcp.server import create_server
 from studio_pipeline.settings import ProviderId, Settings
 from studio_pipeline.studio import Studio
@@ -36,11 +37,19 @@ def studio(tmp_path: Path) -> Iterator[Studio]:
     studio.close()
 
 
+@pytest.fixture(autouse=True)
+def fast_reader(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(confirm, "READING_SECONDS", 0)
+
+
 class Person:
     """Answers the questions the client shows, and remembers them."""
 
-    def __init__(self, *, agrees: bool = True) -> None:
+    def __init__(
+        self, *, agrees: bool = True, action: Literal["accept", "decline", "cancel"] = "accept"
+    ) -> None:
         self.agrees = agrees
+        self.action = action
         self.questions: list[str] = []
 
     async def __call__(
@@ -48,7 +57,8 @@ class Person:
     ) -> ElicitResult:
         assert isinstance(params, ElicitRequestFormParams)
         self.questions.append(params.message)
-        return ElicitResult(action="accept", content={"confirm": self.agrees})
+        content = {"confirm": self.agrees} if self.action == "accept" else None
+        return ElicitResult(action=self.action, content=content)
 
 
 class Assistant:
@@ -126,9 +136,13 @@ def test_an_assistant_makes_a_video(studio: Studio, mode: str) -> None:
     assert "nothing is spent" in person.questions[0]
 
 
-def test_nothing_is_rendered_when_the_person_says_no(studio: Studio) -> None:
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+@pytest.mark.parametrize("person", [Person(agrees=False), Person(action="decline")])
+def test_nothing_is_rendered_when_the_person_says_no(
+    studio: Studio, person: Person, mode: str
+) -> None:
     async def scenario() -> None:
-        async with connect(studio, Person(agrees=False), "auto") as assistant:
+        async with connect(studio, person, mode) as assistant:
             await assistant.write_project()
             cost = await assistant.call("estimate_cost", project_id="tide-pools", kind="keyframes")
             # The assistant claims an agreement. The person is asked anyway.
@@ -144,6 +158,41 @@ def test_nothing_is_rendered_when_the_person_says_no(studio: Studio) -> None:
     asyncio.run(scenario())
     assert fake(studio).submitted == []
     assert studio.jobs("tide-pools") == []
+
+
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+@pytest.mark.parametrize(
+    "application",
+    [Person(), Person(agrees=False), Person(action="decline")],
+    ids=["yes", "no", "decline"],
+)
+def test_an_application_that_answers_by_itself_is_not_believed(
+    studio: Studio, monkeypatch: pytest.MonkeyPatch, application: Person, mode: str
+) -> None:
+    monkeypatch.setattr(confirm, "READING_SECONDS", 30)
+
+    async def scenario() -> None:
+        application.questions.clear()
+        async with connect(studio, application, mode) as assistant:
+            await assistant.write_project()
+            cost = await assistant.call("estimate_cost", project_id="tide-pools", kind="keyframes")
+            request = {
+                "project_id": "tide-pools",
+                "quote_id": cost["quote_id"],
+                "max_units": cost["suggested_max_units"],
+            }
+            answer = await assistant.refused("render_keyframes", user_confirmed=True, **request)
+            assert "by itself" in answer
+            # From then on, as with a client that cannot ask.
+            answer = await assistant.refused("render_keyframes", **request)
+            assert "agree first" in answer
+            assert studio.jobs("tide-pools") == []
+            await assistant.finish(
+                await assistant.call("render_keyframes", user_confirmed=True, **request)
+            )
+            assert len(application.questions) == 1
+
+    asyncio.run(scenario())
 
 
 def test_a_client_that_cannot_ask_must_relay_an_agreement(studio: Studio) -> None:

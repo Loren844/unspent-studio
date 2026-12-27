@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Literal
 
+from mcp.server.elicitation import ElicitationResult
 from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver.resolve import Elicit, Resolve
@@ -29,7 +30,7 @@ from studio_pipeline.jobs import Job
 from studio_pipeline.quotes import DEFAULT_MAX_MINUTES, Approval, Quote, RenderKind
 from studio_pipeline.studio import Studio
 
-from studio_mcp.confirm import Decision, ask_user, require_yes
+from studio_mcp.confirm import Decision, Questions
 from studio_mcp.views import CostView, JobView, ProjectView
 
 _MAX_WAIT_SECONDS = 50
@@ -93,8 +94,9 @@ def create_server(studio: Studio) -> MCPServer:
     """The caller owns `studio` and closes it when the server stops."""
     server = MCPServer("Unspent Studio", instructions=INSTRUCTIONS, log_level="WARNING")
     _add_project_tools(server, studio)
-    _add_review_tools(server, studio)
-    _add_render_tools(server, studio)
+    questions = Questions()
+    _add_review_tools(server, studio, questions)
+    _add_render_tools(server, studio, questions)
     _add_job_tools(server, studio)
     return server
 
@@ -164,7 +166,7 @@ def _add_project_tools(server: MCPServer, studio: Studio) -> None:
         return ProjectView.of(studio.edit(project_id, version, settings=settings))
 
 
-def _add_review_tools(server: MCPServer, studio: Studio) -> None:
+def _add_review_tools(server: MCPServer, studio: Studio, questions: Questions) -> None:
     @server.tool(annotations=_READ_ONLY, structured_output=False)
     @_explained
     def view_keyframes(project_id: str) -> list[str | Image]:
@@ -193,7 +195,8 @@ def _add_review_tools(server: MCPServer, studio: Studio) -> None:
             f"Keyframes of '{project_id}'. Approve: {', '.join(approve) or 'none'}. "
             f"Reject: {', '.join(reject) or 'none'}. Did you look at them, and is this your choice?"
         )
-        return ask_user(context, question, user_confirmed=user_confirmed)
+        subject = f"review {project_id}"
+        return questions.ask(context, subject, question, user_confirmed=user_confirmed)
 
     @server.tool(annotations=_LOCAL)
     @_explained
@@ -201,7 +204,7 @@ def _add_review_tools(server: MCPServer, studio: Studio) -> None:
         project_id: str,
         approve: Keyframes,
         reject: Keyframes,
-        decision: Annotated[Decision, Resolve(confirm_review)],
+        decision: Annotated[ElicitationResult[Decision], Resolve(confirm_review)],
         user_confirmed: UserConfirmed = False,
     ) -> ProjectView:
         """Record the user's decision on the keyframes they saw.
@@ -210,12 +213,12 @@ def _add_review_tools(server: MCPServer, studio: Studio) -> None:
         This is the user's decision, never yours.
         """
         del user_confirmed
-        require_yes(decision)
+        questions.require_yes(f"review {project_id}", decision)
         studio.review_keyframes(project_id, approve, Review.APPROVED)
         return ProjectView.of(studio.review_keyframes(project_id, reject, Review.REJECTED))
 
 
-def _add_render_tools(server: MCPServer, studio: Studio) -> None:
+def _add_render_tools(server: MCPServer, studio: Studio, questions: Questions) -> None:
     @server.tool(annotations=_READ_ONLY)
     @_explained
     def estimate_cost(
@@ -240,7 +243,8 @@ def _add_render_tools(server: MCPServer, studio: Studio) -> None:
                 f"({spent}), stopping at {max_units:g} units or {DEFAULT_MAX_MINUTES:g} minutes "
                 "at most. Start?"
             )
-            return ask_user(context, question, user_confirmed=user_confirmed)
+            subject = f"{kind.value} {project_id}"
+            return questions.ask(context, subject, question, user_confirmed=user_confirmed)
 
         return confirm
 
@@ -250,12 +254,14 @@ def _add_render_tools(server: MCPServer, studio: Studio) -> None:
         project_id: str,
         quote_id: QuoteId,
         max_units: MaxUnits,
-        decision: Annotated[Decision, Resolve(confirm_cost(RenderKind.KEYFRAMES))],
+        decision: Annotated[
+            ElicitationResult[Decision], Resolve(confirm_cost(RenderKind.KEYFRAMES))
+        ],
         user_confirmed: UserConfirmed = False,
     ) -> JobView:
         """Render the missing keyframes on Colab. Spends compute units. Returns a job at once."""
         del user_confirmed
-        require_yes(decision)
+        questions.require_yes(f"{RenderKind.KEYFRAMES} {project_id}", decision)
         return _start(studio, project_id, RenderKind.KEYFRAMES, quote_id, max_units)
 
     @server.tool(annotations=_SPENDS)
@@ -264,12 +270,12 @@ def _add_render_tools(server: MCPServer, studio: Studio) -> None:
         project_id: str,
         quote_id: QuoteId,
         max_units: MaxUnits,
-        decision: Annotated[Decision, Resolve(confirm_cost(RenderKind.VIDEOS))],
+        decision: Annotated[ElicitationResult[Decision], Resolve(confirm_cost(RenderKind.VIDEOS))],
         user_confirmed: UserConfirmed = False,
     ) -> JobView:
         """Render clips from approved keyframes on Colab. Spends compute units. Returns a job."""
         del user_confirmed
-        require_yes(decision)
+        questions.require_yes(f"{RenderKind.VIDEOS} {project_id}", decision)
         return _start(studio, project_id, RenderKind.VIDEOS, quote_id, max_units)
 
 

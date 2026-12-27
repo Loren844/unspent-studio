@@ -40,6 +40,6 @@ Then ask for something like: *Make a 35 second video about why tide pools are wo
 
 ## Who decides
 
-A paid tool needs the id of a current estimate and a unit limit. If your client supports MCP elicitation, the studio asks **you** directly before spending and before approving keyframes, whatever the assistant claims. Other clients cannot show that question: the assistant must state that you agreed. Keep manual tool approval on for the paid tools in that case.
+A paid tool needs the id of a current estimate and a unit limit. If your client supports MCP elicitation, the studio asks **you** directly before spending and before approving keyframes, whatever the assistant claims. Other clients cannot show that question, and some applications answer it by themselves without showing it. The studio notices both: the assistant must then ask you in the conversation and state that you agreed. Keep manual tool approval on for the paid tools in that case.
 
 Jobs run inside the server. Closing the client stops them and releases the VM; run the step again to resume.
