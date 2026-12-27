@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "revision": 56,
+  "id": "the-sleeping-giant",
+  "title": "The sleeping giant",
+  "topic": "",
+  "language": "en",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30
+  },
+  "preset": "cinematic",
+  "image_model": "recommended",
+  "voice": {
+    "engine": "kokoro",
+    "voice": "bm-george",
+    "speed": 1.0
+  },
+  "music": null,
+  "captions": "clean",
+  "created_at": "2026-12-24T16:51:56Z",
+  "updated_at": "2026-12-25T12:53:53Z",
+  "scenes": [
+    {
+      "id": "s1",
+      "order": 1,
+      "narration": "You pay for a giant every month.",
+      "image_prompt": "Epic wide shot at blue hour, a colossal ancient giant made of dark weathered stone and moss, as big as a mountain, asleep curled on its side around a small village with lit windows, mist in the valley, one tiny person with a lantern in the foreground",
+      "motion_prompt": "Mist drifts slowly through the valley and the lantern flickers. The stone giant is a motionless sleeping mountain",
+      "duration_seconds": null,
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1000,
+      "voice": {
+        "state": "done",
+        "path": "assets/s1/voice-e63e656bc37042e9.wav",
+        "fingerprint": "e63e656bc37042e9",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 2.539
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s1/image-fd7b5c13152b3f14.png",
+        "fingerprint": "fd7b5c13152b3f14",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 97.5,
+        "units": 0.0739,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s1/video-43b1b138d4cf6f66.mp4",
+        "fingerprint": "43b1b138d4cf6f66",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 77.4,
+        "units": 0.2061,
+        "simulated": false,
+        "media_seconds": 3.031
+      }
+    },
+    {
+      "id": "s2",
+      "order": 2,
+      "narration": "He sleeps until you ask him for something.",
+      "image_prompt": "Close shot of the face of a colossal ancient giant made of dark weathered stone and moss, eyes closed, snow on its brow, one tiny person holding a warm lantern stands in front of its huge closed eyelid, cold blue light",
+      "motion_prompt": "Snow falls slowly in front of a motionless stone statue, the lantern light flickers",
+      "duration_seconds": 3.5,
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1001,
+      "voice": {
+        "state": "done",
+        "path": "assets/s2/voice-51f0ac4699c669b1.wav",
+        "fingerprint": "51f0ac4699c669b1",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 2.889
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s2/image-59231e2542f33faf.png",
+        "fingerprint": "59231e2542f33faf",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 12.6,
+        "units": 0.0096,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s2/video-0405d2cfff7b538e.mp4",
+        "fingerprint": "0405d2cfff7b538e",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 86.8,
+        "units": 0.2313,
+        "simulated": false,
+        "media_seconds": 3.531
+      }
+    },
+    {
+      "id": "s3",
+      "order": 3,
+      "narration": "So I woke mine up.",
+      "image_prompt": "Extreme close-up of one huge open eye of a colossal ancient giant made of dark weathered stone and moss, the iris glowing bright molten gold, cracks of golden light spreading in the stone, one tiny person in silhouette in front of the eye",
+      "motion_prompt": "The golden iris glows brighter, light spreads through the cracks in the stone, dust falls",
+      "duration_seconds": null,
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1002,
+      "voice": {
+        "state": "done",
+        "path": "assets/s3/voice-41b3956ea4d87554.wav",
+        "fingerprint": "41b3956ea4d87554",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 1.727
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s3/image-e7e164c7e7da9a27.png",
+        "fingerprint": "e7e164c7e7da9a27",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 12.6,
+        "units": 0.0095,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s3/video-7e5f1eb222a56687.mp4",
+        "fingerprint": "7e5f1eb222a56687",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 41.5,
+        "units": 0.1106,
+        "simulated": false,
+        "media_seconds": 2.031
+      }
+    },
+    {
+      "id": "s4",
+      "order": 4,
+      "narration": "I asked him for a whale above the clouds.",
+      "image_prompt": "Epic shot of an enormous blue whale swimming through a sea of golden clouds at sunrise, far above a sleeping city, water streaming from its fins, god rays",
+      "motion_prompt": "The whale glides forward and slowly beats its tail, clouds roll around it, water falls from its fins",
+      "duration_seconds": null,
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1003,
+      "voice": {
+        "state": "done",
+        "path": "assets/s4/voice-06e0345ce1c72152.wav",
+        "fingerprint": "06e0345ce1c72152",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 3.094
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s4/image-f853b91ba484fcca.png",
+        "fingerprint": "f853b91ba484fcca",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 12.6,
+        "units": 0.0096,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s4/video-416624ed065de2ea.mp4",
+        "fingerprint": "416624ed065de2ea",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 87.3,
+        "units": 0.2326,
+        "simulated": false,
+        "media_seconds": 3.531
+      }
+    },
+    {
+      "id": "s5",
+      "order": 5,
+      "narration": "He made every picture you are watching.",
+      "image_prompt": "Low angle epic shot of a colossal ancient giant made of dark weathered stone and moss standing upright above the clouds, golden light glowing in the cracks of its chest, holding a small shining galaxy between its open hands, one tiny person on a cliff looking up",
+      "motion_prompt": "The galaxy slowly turns between the giant's hands, golden light pulses in its chest, clouds drift",
+      "duration_seconds": null,
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1004,
+      "voice": {
+        "state": "done",
+        "path": "assets/s5/voice-a131e04654ca36d3.wav",
+        "fingerprint": "a131e04654ca36d3",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 2.697
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s5/image-7400530dd92c454b.png",
+        "fingerprint": "7400530dd92c454b",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 12.6,
+        "units": 0.0096,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s5/video-1e767d6341755e35.mp4",
+        "fingerprint": "1e767d6341755e35",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 70.4,
+        "units": 0.1875,
+        "simulated": false,
+        "media_seconds": 3.031
+      }
+    },
+    {
+      "id": "s6",
+      "order": 6,
+      "narration": "Yours is still asleep.",
+      "image_prompt": "Wide night shot of a valley with a row of several colossal stone giants asleep under snow, stretching to the horizon under a starry sky, cold blue light, one single tiny lantern in the foreground",
+      "motion_prompt": "Snow falls quietly, the tiny lantern flickers, the stone statues are motionless",
+      "duration_seconds": null,
+      "video_model": "wan2.2-i2v-14b",
+      "seed": 1005,
+      "voice": {
+        "state": "done",
+        "path": "assets/s6/voice-f6e37536e75ef628.wav",
+        "fingerprint": "f6e37536e75ef628",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 0.0,
+        "units": 0.0,
+        "simulated": false,
+        "media_seconds": 1.973
+      },
+      "image": {
+        "state": "done",
+        "path": "assets/s6/image-70d806e5b2767473.png",
+        "fingerprint": "70d806e5b2767473",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 12.7,
+        "units": 0.0096,
+        "simulated": false,
+        "review": "approved"
+      },
+      "video": {
+        "state": "done",
+        "path": "assets/s6/video-4636b3711826526f.mp4",
+        "fingerprint": "4636b3711826526f",
+        "attempts": 1,
+        "error": null,
+        "compute_seconds": 48.0,
+        "units": 0.1279,
+        "simulated": false,
+        "media_seconds": 2.281
+      }
+    }
+  ],
+  "export": {
+    "state": "done",
+    "path": "exports/the-sleeping-giant-a8973d30bee2efea.mp4",
+    "fingerprint": "a8973d30bee2efea",
+    "attempts": 0,
+    "error": null,
+    "compute_seconds": 0.0,
+    "units": 0.0,
+    "simulated": false,
+    "media_seconds": 17.267
+  }
+}

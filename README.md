@@ -7,7 +7,7 @@
 [![CI](https://github.com/upoulin/unspent-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/upoulin/unspent-studio/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<a href="examples/README.md"><img src="docs/media/shorts.webp" width="100%" alt="Four shorts made with the studio: tiny workers in a bakery, a descent into the deep sea, an anime train at night and a lighthouse in a storm"></a>
+<a href="examples/README.md"><img src="docs/media/shorts.webp" width="100%" alt="Four shorts made with the studio: a stone giant waking up, a descent into the deep sea, an anime train at night and a lighthouse in a storm"></a>
 
 <sub>Made with this studio, all prompts included: <a href="examples/README.md">examples</a>.</sub>
 
