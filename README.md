@@ -13,7 +13,7 @@
 
 </div>
 
-Give it a topic. Your assistant writes the scenes, or you do. The studio records the voice, renders pictures and clips on a temporary Colab GPU, and edits a 1080x1920 short with word-by-word captions. You approve every picture and every cost.
+Give it a topic. The chatbot you already use writes the script, with no API key. The studio records the voice, renders pictures and clips on a temporary Colab GPU, and edits a 1080x1920 short with word-by-word captions. You approve every picture and every cost.
 
 ## Quick start
 
@@ -31,13 +31,15 @@ That is all. The first start installs what is missing, asks you to sign in to Go
 
 ![The storyboard editor, with a keyframe waiting for approval](docs/media/storyboard.jpg)
 
-## Let your assistant do it
+## From a topic to a script
 
-Open this folder in Claude Code and accept the `unspent-studio` server it finds. Then ask:
+**With any chatbot.** The studio prepares a request for your topic. Send it to Gemini, ChatGPT or Claude, paste the answer back, and the storyboard is filled. You can change every line.
+
+**With Claude Code, which then does the rest.** Open this folder in it, accept the `unspent-studio` server it finds, and ask:
 
 > Make a 30 second video about why tide pools are worth a second look.
 
-Connect Google with `./start.sh` first, or [try it with placeholder pictures](docs/mcp.md). It writes the script with the plan you already have, so there is no model API key. It still asks you before spending units. [Antigravity and other MCP clients](docs/mcp.md) work too, and so does the terminal: `uv run unspent --help`.
+It writes the script, records the voice, shows you the pictures and edits the video. It still asks you before spending units. Connect Google with `./start.sh` first, or [try it with placeholder pictures](docs/mcp.md). [Antigravity and other MCP clients](docs/mcp.md) work too, and so does the terminal: `uv run unspent --help`.
 
 ## What it costs
 
