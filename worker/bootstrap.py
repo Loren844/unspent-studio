@@ -53,9 +53,11 @@ def install_comfyui() -> None:
     run("uv", "pip", "install", "--python", PYTHON, "--torch-backend", "auto", *requirements)
 
 
-def download(repo: str, revision: str, name: str, environment: dict[str, str]) -> None:
-    """Fetch one file into the ComfyUI folder named after its parent directory."""
-    target = COMFY / "models" / Path(name).parent.name / Path(name).name
+def download(
+    repo: str, revision: str, name: str, environment: dict[str, str], folder: str = ""
+) -> None:
+    """Fetch one file into a ComfyUI folder, by default the one named after its parent."""
+    target = COMFY / "models" / (folder or Path(name).parent.name) / Path(name).name
     if target.exists():
         return
     staging = ROOT / "downloads" / repo.replace("/", "--")
@@ -90,7 +92,14 @@ def download_models(names: list[str], token: str) -> None:
     started = time.monotonic()
     with ThreadPoolExecutor(PARALLEL_DOWNLOADS) as pool:
         jobs = [
-            pool.submit(download, source["repo"], source["revision"], name, environment)
+            pool.submit(
+                download,
+                source["repo"],
+                source["revision"],
+                name,
+                environment,
+                source.get("folder", ""),
+            )
             for source in sources
             for name in source["files"]
         ]

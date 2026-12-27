@@ -8,6 +8,7 @@
 
 import type {
   CaptionStyle,
+  ImageModelChoice,
   Language,
   PresetId,
   Project,
@@ -21,6 +22,7 @@ export interface DraftSettings {
   topic: string;
   language: Language;
   preset: PresetId;
+  image_model: ImageModelChoice;
   captions: CaptionStyle;
 }
 
@@ -40,7 +42,14 @@ export interface Rebased {
   conflicts: Conflict[];
 }
 
-const SETTING_FIELDS: SettingField[] = ["title", "topic", "language", "preset", "captions"];
+const SETTING_FIELDS: SettingField[] = [
+  "title",
+  "topic",
+  "language",
+  "preset",
+  "image_model",
+  "captions",
+];
 const SCENE_FIELDS: SceneField[] = [
   "narration",
   "image_prompt",
@@ -50,9 +59,9 @@ const SCENE_FIELDS: SceneField[] = [
 ];
 
 export function toDraft(project: Project): Draft {
-  const { title, topic, language, preset, captions } = project;
+  const { title, topic, language, preset, image_model, captions } = project;
   return {
-    settings: { title, topic, language, preset, captions },
+    settings: { title, topic, language, preset, image_model, captions },
     scenes: project.scenes.map((scene) => ({
       id: scene.id,
       narration: scene.narration,

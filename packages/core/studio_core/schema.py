@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from studio_core.models import ImageModel, VideoModel
+from studio_core.models import ImageModelChoice, VideoModel
 
 SCHEMA_VERSION: Literal[1] = 1
 
@@ -117,7 +117,6 @@ class Scene(Model):
     motion_prompt: Text = ""
     duration_seconds: Annotated[float, Field(ge=1, le=15)] | None = None
     """Minimum length. The scene still grows to fit its narration."""
-    image_model: ImageModel = ImageModel.FLUX2_KLEIN
     video_model: VideoModel = VideoModel.WAN22
     seed: Annotated[int, Field(ge=0, lt=2**32)] = 0
     voice: TimedAsset = Field(default_factory=TimedAsset)
@@ -134,6 +133,7 @@ class Project(Model):
     language: Language = Language.ENGLISH
     format: VideoFormat = Field(default_factory=VideoFormat)
     preset: PresetId = PresetId.CINEMATIC
+    image_model: ImageModelChoice = ImageModelChoice.RECOMMENDED
     voice: VoiceConfig = Field(default_factory=VoiceConfig)
     music: Music | None = None
     captions: CaptionStyle = CaptionStyle.POP
@@ -178,5 +178,6 @@ class ProjectSettings(Model):
     topic: Text | None = None
     language: Language | None = None
     preset: PresetId | None = None
+    image_model: ImageModelChoice | None = None
     voice: VoiceConfig | None = None
     captions: CaptionStyle | None = None

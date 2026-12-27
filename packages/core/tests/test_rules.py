@@ -1,6 +1,7 @@
 import pytest
 from studio_core.errors import NotReadyError
-from studio_core.models import VIDEO_MODELS, VideoModel
+from studio_core.models import IMAGE_MODELS, VIDEO_MODELS, ImageModel, ImageModelChoice, VideoModel
+from studio_core.presets import image_model
 from studio_core.rules import (
     apply_storyboard,
     reconcile,
@@ -63,6 +64,32 @@ def test_a_preset_change_resets_images_but_not_voices(finished: LoadedProject) -
     finished.project.preset = PresetId.ANIME
     reconcile(finished.project, finished.root)
     assert states(finished.project) == [(DONE, PENDING, PENDING)] * 3
+
+
+def test_the_recommended_picture_model_follows_the_look(finished: LoadedProject) -> None:
+    project = finished.project
+    assert image_model(project) is ImageModel.QWEN_IMAGE
+    project.preset = PresetId.ANIME
+    assert image_model(project) is ImageModel.FLUX2_KLEIN
+    project.image_model = ImageModelChoice.QWEN_IMAGE
+    assert image_model(project) is ImageModel.QWEN_IMAGE
+
+
+def test_choosing_the_model_already_recommended_keeps_the_pictures(
+    finished: LoadedProject,
+) -> None:
+    finished.project.image_model = ImageModelChoice.QWEN_IMAGE
+    reconcile(finished.project, finished.root)
+    assert states(finished.project) == [(DONE, DONE, DONE)] * 3
+    finished.project.image_model = ImageModelChoice.FLUX2_KLEIN
+    reconcile(finished.project, finished.root)
+    assert states(finished.project) == [(DONE, PENDING, PENDING)] * 3
+
+
+def test_every_picture_model_can_be_chosen() -> None:
+    models = {choice.value for choice in ImageModelChoice} - {"recommended"}
+    assert models == {model.value for model in ImageModel}
+    assert set(IMAGE_MODELS) == set(ImageModel)
 
 
 def test_a_caption_change_only_resets_the_export(finished: LoadedProject) -> None:

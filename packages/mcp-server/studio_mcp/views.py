@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from pydantic import BaseModel
+from studio_core.presets import image_model
 from studio_core.schema import (
     AssetState,
     CaptionStyle,
@@ -59,6 +60,7 @@ class ProjectView(BaseModel):
     topic: str
     language: Language
     preset: PresetId
+    image_model: str
     voice: str
     captions: CaptionStyle
     scenes: list[SceneView]
@@ -76,6 +78,7 @@ class ProjectView(BaseModel):
             topic=project.topic,
             language=project.language,
             preset=project.preset,
+            image_model=image_model(project).value,
             voice=project.voice.voice,
             captions=project.captions,
             scenes=[SceneView.of(scene, root) for scene in project.scenes],

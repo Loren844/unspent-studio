@@ -15,10 +15,10 @@ test("a video is made from the browser", async ({ page }) => {
 
     await page.getByRole("button", { name: "Add a scene" }).click();
     await page.getByLabel("Narration").fill("The tide goes out.");
-    await page.getByLabel("Picture").fill("A pool at dawn");
+    await page.getByLabel("Picture", { exact: true }).fill("A pool at dawn");
     await page.getByRole("button", { name: "Add a scene" }).click();
     await page.getByLabel("Narration").fill("The tide comes in.");
-    await page.getByLabel("Picture").fill("A dark wave");
+    await page.getByLabel("Picture", { exact: true }).fill("A dark wave");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(savedMessage(page)).toBeVisible();
   });

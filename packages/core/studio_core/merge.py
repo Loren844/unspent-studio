@@ -10,13 +10,21 @@ from dataclasses import dataclass
 from studio_core.rules import next_scene_id
 from studio_core.schema import Project, Scene
 
-_PROJECT_FIELDS = ("title", "topic", "language", "preset", "voice", "music", "captions")
+_PROJECT_FIELDS = (
+    "title",
+    "topic",
+    "language",
+    "preset",
+    "image_model",
+    "voice",
+    "music",
+    "captions",
+)
 _SCENE_FIELDS = (
     "narration",
     "image_prompt",
     "motion_prompt",
     "duration_seconds",
-    "image_model",
     "video_model",
     "seed",
 )

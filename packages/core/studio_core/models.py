@@ -6,11 +6,41 @@ from enum import StrEnum
 
 class ImageModel(StrEnum):
     FLUX2_KLEIN = "flux2-klein-4b"
+    QWEN_IMAGE = "qwen-image-2512"
+
+
+class ImageModelChoice(StrEnum):
+    """What a project asks for: one model, or the one that suits its preset."""
+
+    RECOMMENDED = "recommended"
+    FLUX2_KLEIN = ImageModel.FLUX2_KLEIN.value
+    QWEN_IMAGE = ImageModel.QWEN_IMAGE.value
 
 
 class VideoModel(StrEnum):
     WAN22 = "wan2.2-i2v-14b"
     LTX25 = "ltx-2.5"
+
+
+@dataclass(frozen=True, slots=True)
+class ImageModelSpec:
+    label: str
+    license: str
+    summary: str
+
+
+IMAGE_MODELS: dict[ImageModel, ImageModelSpec] = {
+    ImageModel.FLUX2_KLEIN: ImageModelSpec(
+        label="FLUX.2 klein 4B",
+        license="Apache-2.0",
+        summary="The fastest one. Good at close-ups and clean drawings.",
+    ),
+    ImageModel.QWEN_IMAGE: ImageModelSpec(
+        label="Qwen-Image 2512",
+        license="Apache-2.0",
+        summary="Follows detailed prompts more closely. Slower to start.",
+    ),
+}
 
 
 @dataclass(frozen=True, slots=True)

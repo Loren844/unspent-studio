@@ -17,7 +17,13 @@ from studio_colab.workflows import WORKER
 _REFERENCE_RATES = {Gpu.L4: 2.73, Gpu.A100: 9.59}
 _REFERENCE_SETUP_SECONDS = 180
 _REFERENCE_DOWNLOAD_BYTES_PER_SECOND = 200e6
-_REFERENCE_SECONDS_PER_IMAGE = {Gpu.L4: 15.0, Gpu.A100: 8.0}
+_REFERENCE_SECONDS_PER_IMAGE = {
+    ("flux2-klein-4b", Gpu.A100): 8.0,
+    ("flux2-klein-4b", Gpu.L4): 15.0,
+    ("qwen-image-2512", Gpu.A100): 15.0,
+    ("qwen-image-2512", Gpu.L4): 27.0,
+}
+"""Spread over a short, the time the model takes to load for the first picture is included."""
 _REFERENCE_SECONDS_PER_CLIP_SECOND = {
     ("wan2.2-i2v-14b", Gpu.A100): 28.0,
     ("wan2.2-i2v-14b", Gpu.L4): 40.0,
@@ -73,7 +79,7 @@ def download_bytes(models: Iterable[str]) -> int:
 
 def _reference_seconds(task: Task, gpu: Gpu) -> float:
     if isinstance(task, ImageTask):
-        return _REFERENCE_SECONDS_PER_IMAGE[gpu]
+        return _REFERENCE_SECONDS_PER_IMAGE[task.model.value, gpu]
     return _REFERENCE_SECONDS_PER_CLIP_SECOND[task.model.value, gpu]
 
 

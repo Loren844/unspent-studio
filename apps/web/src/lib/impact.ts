@@ -35,7 +35,8 @@ export function predictImpact(project: Project, draft: Draft): Impact {
     exported: false,
   };
   const language = draft.settings.language !== project.language;
-  const preset = draft.settings.preset !== project.preset;
+  const pictures =
+    draft.settings.preset !== project.preset || draft.settings.image_model !== project.image_model;
   let sceneChanged = draft.scenes.length !== project.scenes.length;
 
   draft.scenes.forEach((edited, index) => {
@@ -45,7 +46,7 @@ export function predictImpact(project: Project, draft: Draft): Impact {
     if (!scene) return;
 
     const narration = language || !sameValue(edited.narration, scene.narration);
-    const keyframe = preset || !sameValue(edited.image_prompt, scene.image_prompt);
+    const keyframe = pictures || !sameValue(edited.image_prompt, scene.image_prompt);
     const duration = edited.duration_seconds !== scene.duration_seconds;
     const clip =
       keyframe ||

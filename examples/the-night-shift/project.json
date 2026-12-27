@@ -11,6 +11,7 @@
     "fps": 30
   },
   "preset": "cinematic",
+  "image_model": "flux2-klein-4b",
   "voice": {
     "engine": "kokoro",
     "voice": "bm-george",
@@ -28,7 +29,6 @@
       "image_prompt": "Macro photo of a dark bakery counter at night, dozens of tiny workers one centimeter tall in white overalls and yellow helmets walking in line between giant loaves of bread, warm work lights, tilt-shift depth of field",
       "motion_prompt": "The tiny workers march forward in line, their little lamps swinging",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 3987769413,
       "voice": {
@@ -72,7 +72,6 @@
       "image_prompt": "Macro photo of a team of tiny bakers one centimeter tall in white overalls and yellow helmets on top of a giant golden croissant, holding small brushes and painting melted butter on the shiny crust, a small steel bowl of melted butter beside the croissant, warm side light, tilt-shift depth of field",
       "motion_prompt": "The tiny bakers brush melted butter over the croissant, the butter slowly runs down the crust",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1947071820,
       "voice": {
@@ -116,7 +115,6 @@
       "image_prompt": "Macro photo of a team of tiny bakers one centimeter tall in white overalls and yellow helmets standing on top of a giant golden eclair, each tipping a tiny steel bucket, glossy melted chocolate pours out of the buckets and runs down the sides of the eclair, dark kitchen, warm side light, tilt-shift depth of field",
       "motion_prompt": "The tiny bakers tip their buckets, melted chocolate pours out and slowly runs down the eclair",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 11,
       "voice": {
@@ -160,7 +158,6 @@
       "image_prompt": "Macro photo of tiny bakers in white overalls and yellow helmets standing on a giant doughnut, arms open, looking up at a metal sieve above them, powdered sugar falling from the sieve and covering their helmets and the doughnuts, dark background, golden backlight",
       "motion_prompt": "Powdered sugar falls from the sieve like snow, the tiny bakers wave their arms with joy",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 3717186030,
       "voice": {
@@ -204,7 +201,6 @@
       "image_prompt": "Close macro photo of the top of a golden croissant in a white pastry box, a single tiny baker one centimeter tall in white overalls lies asleep on his back on the crust, yellow helmet tipped over his eyes, soft morning window light, bakery blurred behind",
       "motion_prompt": "Static camera, the tiny baker sleeps, only his hand moves slightly, soft sunlight drifts across the croissant and the box",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 77,
       "voice": {

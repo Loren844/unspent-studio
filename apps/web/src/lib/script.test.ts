@@ -7,6 +7,7 @@ const settings = {
   topic: "",
   language: "es",
   preset: "cinematic",
+  image_model: "recommended",
   captions: "clean",
 } as const;
 

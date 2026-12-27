@@ -5,6 +5,7 @@ The code of this repository is MIT. It contains no model weights: they are downl
 | Component | Used for | License |
 |---|---|---|
 | [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | Keyframes | Apache-2.0 |
+| [Qwen-Image 2512](https://huggingface.co/Qwen/Qwen-Image-2512) and [4-step LoRA](https://huggingface.co/lightx2v/Qwen-Image-2512-Lightning) | Keyframes | Apache-2.0 |
 | [Wan 2.2 I2V 14B](https://huggingface.co/Comfy-Org/Wan-2.2) and [4-step LoRAs](https://huggingface.co/lightx2v/Wan2.2-Lightning) | Clips | Apache-2.0 |
 | [LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5) | Clips, optional | [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x) |
 | [RIFE 4.26](https://huggingface.co/Comfy-Org/Frame-Interpolation) | Smoother Wan clips | MIT and Apache-2.0 |

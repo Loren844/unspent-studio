@@ -11,6 +11,7 @@
     "fps": 30
   },
   "preset": "cinematic",
+  "image_model": "flux2-klein-4b",
   "voice": {
     "engine": "kokoro",
     "voice": "am-onyx",
@@ -28,7 +29,6 @@
       "image_prompt": "Looking up from deep underwater at a tiny lone diver silhouette far above, one fading shaft of sunlight piercing endless dark blue water, immense sense of scale, vertical composition",
       "motion_prompt": "The diver sinks slowly, the shaft of light shimmers and fades",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 2940218180,
       "voice": {
@@ -72,7 +72,6 @@
       "image_prompt": "A giant translucent jellyfish glowing electric blue and violet in pitch black water, long trailing luminous tentacles filling the tall frame, tiny glowing plankton around it",
       "motion_prompt": "The jellyfish pulses once and drifts upward, its tentacles rippling with light",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 2020516055,
       "voice": {
@@ -116,7 +115,6 @@
       "image_prompt": "The bow of a huge sunken ocean liner covered in rust and hanging icicles of rust, towering on the black seabed, lit by the single headlight of a tiny submersible in front of it",
       "motion_prompt": "The small submersible glides slowly toward the bow, its beam sweeping across the rusted hull, particles drifting",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 4975696,
       "voice": {
@@ -160,7 +158,6 @@
       "image_prompt": "Pitch black deep ocean trench at night, two gigantic rock walls barely visible, a tiny yellow submersible seen from far away with one warm headlight lighting a small patch of the nearest wall, pure black water above and between the walls, no light from the surface, no sky",
       "motion_prompt": "The submersible sinks slowly between the walls, its light sliding over the rock",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 3931808370,
       "voice": {
@@ -204,7 +201,6 @@
       "image_prompt": "Extreme macro photo of a ghostly white deep sea amphipod, a shrimp-like crustacean with long antennae and many legs, filling half of the frame in sharp focus, standing on smooth grey mud, pitch black water behind it, lit by one cold white lamp",
       "motion_prompt": "The amphipod crawls forward through the light and kicks up a small cloud of silt",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 3504135363,
       "voice": {

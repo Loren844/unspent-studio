@@ -7,6 +7,8 @@ export type Language = "en" | "es" | "fr" | "hi" | "it" | "pt";
 export type PresetId = "cinematic" | "immersive-pov" | "horror-mystery" | "anime" | "product-ugc";
 export type CaptionStyle = "pop" | "clean" | "off";
 export type VoiceEngineId = "kokoro" | "qwen3-tts";
+export type ImageModel = "flux2-klein-4b" | "qwen-image-2512";
+export type ImageModelChoice = "recommended" | ImageModel;
 export type VideoModel = "wan2.2-i2v-14b" | "ltx-2.5";
 export type AssetState = "pending" | "queued" | "running" | "done" | "failed";
 export type Review = "pending" | "approved" | "rejected";
@@ -53,7 +55,6 @@ export interface Scene {
   image_prompt: string;
   motion_prompt: string;
   duration_seconds: number | null;
-  image_model: string;
   video_model: VideoModel;
   seed: number;
   voice: TimedAsset;
@@ -70,6 +71,7 @@ export interface Project {
   language: Language;
   format: { width: number; height: number; fps: number };
   preset: PresetId;
+  image_model: ImageModelChoice;
   voice: VoiceConfig;
   music: Music | null;
   captions: CaptionStyle;
@@ -129,6 +131,7 @@ export interface ProjectSettings {
   topic?: string;
   language?: Language;
   preset?: PresetId;
+  image_model?: ImageModelChoice;
   voice?: VoiceConfig;
   captions?: CaptionStyle;
 }
@@ -220,6 +223,15 @@ export interface Preset {
   summary: string;
   captions: CaptionStyle;
   voice: string;
+  /** The picture model recommended for this look. */
+  image_model: ImageModel;
+}
+
+export interface ImageModelInfo {
+  id: ImageModel;
+  label: string;
+  license: string;
+  summary: string;
 }
 
 export interface BuiltInVoice {
@@ -239,6 +251,7 @@ export interface VideoModelInfo {
 export interface Catalogue {
   presets: Preset[];
   voices: BuiltInVoice[];
+  image_models: ImageModelInfo[];
   video_models: VideoModelInfo[];
   consent_statement: string;
 }

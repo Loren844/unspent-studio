@@ -48,6 +48,14 @@ def test_a_broken_download_is_tried_again(vm: Path, monkeypatch: pytest.MonkeyPa
     assert (vm / "ComfyUI/models/vae/tiny.safetensors").read_bytes() == b"weights"
 
 
+def test_a_file_can_be_sent_to_another_folder(vm: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    flaky_run(monkeypatch, failures=0)
+
+    bootstrap.download("org/model", "abc", "split_files/vae/tiny.safetensors", {}, "loras")
+
+    assert (vm / "ComfyUI/models/loras/tiny.safetensors").is_file()
+
+
 def test_a_download_that_never_works_names_the_file(
     vm: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

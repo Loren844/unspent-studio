@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 from studio_core.compute.base import Account, Estimate, Gpu
-from studio_core.models import VIDEO_MODELS, VideoModel
+from studio_core.models import IMAGE_MODELS, VIDEO_MODELS, ImageModel, VideoModel
 from studio_core.presets import PRESETS
 from studio_core.schema import (
     CaptionStyle,
@@ -140,6 +140,7 @@ class PresetView(BaseModel):
     summary: str
     captions: CaptionStyle
     voice: str
+    image_model: ImageModel
 
 
 class VoiceView(BaseModel):
@@ -147,6 +148,13 @@ class VoiceView(BaseModel):
     name: str
     language: Language
     description: str
+
+
+class ImageModelView(BaseModel):
+    id: ImageModel
+    label: str
+    license: str
+    summary: str
 
 
 class VideoModelView(BaseModel):
@@ -159,6 +167,7 @@ class VideoModelView(BaseModel):
 class Catalogue(BaseModel):
     presets: list[PresetView]
     voices: list[VoiceView]
+    image_models: list[ImageModelView]
     video_models: list[VideoModelView]
     consent_statement: str
 
@@ -172,6 +181,7 @@ class Catalogue(BaseModel):
                     summary=preset.summary,
                     captions=preset.captions,
                     voice=preset.voice,
+                    image_model=preset.image_model,
                 )
                 for preset_id, preset in PRESETS.items()
             ],
@@ -183,6 +193,15 @@ class Catalogue(BaseModel):
                     description=voice.description,
                 )
                 for voice in VOICES
+            ],
+            image_models=[
+                ImageModelView(
+                    id=image_id,
+                    label=image_spec.label,
+                    license=image_spec.license,
+                    summary=image_spec.summary,
+                )
+                for image_id, image_spec in IMAGE_MODELS.items()
             ],
             video_models=[
                 VideoModelView(

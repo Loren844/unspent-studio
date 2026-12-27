@@ -11,6 +11,7 @@
     "fps": 30
   },
   "preset": "immersive-pov",
+  "image_model": "flux2-klein-4b",
   "voice": {
     "engine": "kokoro",
     "voice": "af-heart",
@@ -28,7 +29,6 @@
       "image_prompt": "Hands in light grey sleeves holding a steaming metal mug inside a small Mars habitat, round window showing red desert at sunrise",
       "motion_prompt": "Steam rises from the mug, slight sway toward the window",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 3789501670,
       "voice": {
@@ -69,7 +69,6 @@
       "image_prompt": "Gloved hands of a white space suit closing a wrist seal in a small airlock, orange light, the outer door ahead",
       "motion_prompt": "The gloves turn and lock the seal, slight breathing sway",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1375643411,
       "voice": {
@@ -110,7 +109,6 @@
       "image_prompt": "An astronaut looking ahead across an empty rust-red Martian desert, heavy grey space boots with thick ridged soles at the bottom of the frame, dusty butterscotch sky, small pale sun, rocks and dunes, no other people",
       "motion_prompt": "Walking forward slowly over red dust, dust lifts from each step",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 710295520,
       "voice": {
@@ -151,7 +149,6 @@
       "image_prompt": "Fresh deep prints of heavy ridged boot soles in rust-red Martian sand, leading away over a dune ridge, long shadows, dusty butterscotch sky, a thick white space suit glove pointing at them from the edge of the frame",
       "motion_prompt": "The view rises slowly from the footprints to the ridge, dust drifts",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1177666387,
       "voice": {

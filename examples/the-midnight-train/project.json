@@ -11,6 +11,7 @@
     "fps": 30
   },
   "preset": "anime",
+  "image_model": "flux2-klein-4b",
   "voice": {
     "engine": "kokoro",
     "voice": "af-bella",
@@ -28,7 +29,6 @@
       "image_prompt": "A small vintage two-car train with nobody inside, empty seats behind glowing windows, stopped at a tiny rural platform between flooded rice fields, no people anywhere, huge starry sky reflected in the water",
       "motion_prompt": "Static camera. Only the stars shimmer in the water and the grass sways in the wind. The empty train stands still, its windows glow. No people",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1725494311,
       "voice": {
@@ -69,7 +69,6 @@
       "image_prompt": "A teenage girl with short black hair, yellow raincoat and red backpack standing on a small platform at night in front of an open lit train door, seen from behind",
       "motion_prompt": "Her hair and coat move in the wind, she takes one step toward the door",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1547409103,
       "voice": {
@@ -110,7 +109,6 @@
       "image_prompt": "Inside of an old train carriage at night with wooden seats covered with lost umbrellas, colorful paper kites and toys, warm lamps, no people",
       "motion_prompt": "The kites and umbrellas sway softly as the train moves, lamps swing",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1879804436,
       "voice": {
@@ -151,7 +149,6 @@
       "image_prompt": "A real small white fox, a wild animal on four paws, wearing a blue scarf, sitting upright on its haunches on a wooden railway platform at sunrise, an old brown teddy bear lying in front of its paws, clouds below the platform like a sea",
       "motion_prompt": "The fox tilts its head, the scarf flutters, clouds roll below",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1128293892,
       "voice": {

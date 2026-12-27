@@ -11,6 +11,7 @@
     "fps": 30
   },
   "preset": "cinematic",
+  "image_model": "flux2-klein-4b",
   "voice": {
     "engine": "kokoro",
     "voice": "am-michael",
@@ -28,7 +29,6 @@
       "image_prompt": "A lone stone lighthouse on a jagged black rock in a stormy sea at dusk, warm beam cutting through rain, huge waves breaking, low camera angle, 35mm film still, teal and amber palette",
       "motion_prompt": "Waves crash against the rock, the beam sweeps slowly, slow push in",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 688194538,
       "voice": {
@@ -69,7 +69,6 @@
       "image_prompt": "An elderly bearded lighthouse keeper in a navy wool coat climbing a narrow spiral stone staircase, holding a brass oil lantern, seen from below, warm lantern light on wet stone walls, deep shadows, 35mm film still, teal and amber palette",
       "motion_prompt": "He climbs steadily, the lantern sways, shadows move on the wall",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1706163423,
       "voice": {
@@ -110,7 +109,6 @@
       "image_prompt": "View from the top of a lighthouse over a black ocean at night, one distant golden light glowing on the horizon under heavy clouds, wet iron railing in the foreground, 35mm film still, teal and amber palette",
       "motion_prompt": "The distant light pulses twice, clouds drift, slow push in",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1276892727,
       "voice": {
@@ -151,7 +149,6 @@
       "image_prompt": "An elderly man with a white beard, navy wool coat, standing in the glass lantern room of a lighthouse at night, leaning toward the window, worried face lit by amber light, rain on the glass, 35mm film still, teal and amber palette",
       "motion_prompt": "He leans closer to the glass, rain runs down, the light passes over his face",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 344713857,
       "voice": {
@@ -192,7 +189,6 @@
       "image_prompt": "Close-up of an old weathered hand resting on a brass signal lamp shutter, warm light leaking between the slats, dark room, 35mm film still, teal and amber palette",
       "motion_prompt": "The hand opens and closes the shutter, light flashes between the slats",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 1280678453,
       "voice": {
@@ -233,7 +229,6 @@
       "image_prompt": "A framed black and white portrait photograph of a bearded sailor aged thirty in a thick wool sweater and knit cap, wooden frame standing on a desk beside a brass compass, candle light, dust in the air, 35mm film still, teal and amber palette",
       "motion_prompt": "Static camera. The printed photograph is a flat still picture, frozen, the portrait never moves. Only the candle flame flickers and dust drifts in the light",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 2824742808,
       "voice": {
@@ -274,7 +269,6 @@
       "image_prompt": "A stone lighthouse seen from the sea at dawn, its lamp still glowing warm, calm water, a small wooden boat approaching in the mist, golden sunrise, 35mm film still, teal and amber palette",
       "motion_prompt": "The boat glides slowly toward the lighthouse, mist drifts, the lamp glows",
       "duration_seconds": null,
-      "image_model": "flux2-klein-4b",
       "video_model": "wan2.2-i2v-14b",
       "seed": 763013150,
       "voice": {

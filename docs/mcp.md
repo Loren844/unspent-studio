@@ -28,7 +28,7 @@ Then ask for something like: *Make a 35 second video about why tide pools are wo
 | Tool | What it does | Spends units |
 |---|---|---|
 | `create_project`, `list_projects`, `get_project` | Create and read projects. `get_project` names the next step | |
-| `set_storyboard`, `update_settings` | Write scenes; choose the look, voice, language and captions | |
+| `set_storyboard`, `update_settings` | Write scenes; choose the look, picture model, voice, language and captions | |
 | `generate_voice` | Record the narration on your machine | |
 | `estimate_cost` | GPU, minutes and units for the missing keyframes or clips | |
 | `render_keyframes`, `render_videos` | Render on Colab | yes |

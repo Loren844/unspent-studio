@@ -45,10 +45,10 @@ It writes the script, records the voice, shows you the pictures and edits the vi
 
 | | Clips on an L4 | Clips on an A100 |
 |---|---|---|
-| A 30-second short | 0.9 to 1.5 units | 2.8 to 3.5 units |
-| **200 units, a month of Google AI Pro** | **130 to 220 shorts** (65 to 110 min) | **55 to 70 shorts** (28 to 35 min) |
+| A 30-second short | 1.1 to 1.6 units | 3.0 to 3.6 units |
+| **200 units, a month of Google AI Pro** | **125 to 180 shorts** (62 to 90 min) | **55 to 65 shorts** (28 to 33 min) |
 
-Google AI Plus, the cheaper plan, comes with 50 units: enough for 33 to 55 of these shorts on an L4. The studio has not been tested with that plan yet.
+Google AI Plus, the cheaper plan, comes with 50 units: enough for 30 to 45 of these shorts on an L4. The studio has not been tested with that plan yet.
 
 These are estimates, computed from [speeds measured on real sessions](docs/colab.md#cost), for shorts where you keep every first take. Very short videos cost more per second: one of 12 seconds took 0.58 units and 15 minutes on an L4.
 
@@ -74,13 +74,13 @@ The details are in [the architecture](docs/architecture.md).
 
 - Colab does not guarantee GPUs. When no A100 is available, clips are rendered on an L4 at a lower resolution.
 - Each session starts by downloading 16 to 40 GB of models on the VM, which takes part of the units. Rendering all scenes in one batch is cheaper.
-- Real renders were done with FLUX.2 klein, Wan 2.2 and Kokoro. LTX-2.5 and voice cloning are covered by automated tests only.
+- Real renders were done with FLUX.2 klein, Wan 2.2 and Kokoro. Qwen-Image was tried on a real Colab GPU too, but not yet from start to finish in the studio. LTX-2.5 and voice cloning are covered by automated tests only.
 - Six languages: English, Spanish, French, Hindi, Italian and Portuguese.
 - It does not publish videos for you.
 
 ## Models
 
-FLUX.2 klein 4B for pictures, Wan 2.2 or LTX-2.5 for clips, Kokoro for voices, Qwen3-TTS for cloning your own voice locally. They are open-weight models with their own terms: read [the license notes](docs/licenses.md), especially for LTX-2.5.
+Qwen-Image 2512 or FLUX.2 klein 4B for pictures, [depending on the look](docs/colab.md#picture-models), Wan 2.2 or LTX-2.5 for clips, Kokoro for voices, Qwen3-TTS for cloning your own voice locally. They are open-weight models with their own terms: read [the license notes](docs/licenses.md), especially for LTX-2.5.
 
 ## Documentation
 

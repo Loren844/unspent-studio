@@ -29,7 +29,7 @@ def capacities(provider: ComputeProvider, balance: float) -> tuple[Capacity, ...
     spec = VIDEO_MODELS[model]
     frames = spec.frames_for(SHORT_SECONDS / _SCENES)
     ids = [str(number) for number in range(_SCENES)]
-    pictures = [ImageTask(id_, ImageModel.FLUX2_KLEIN, "", width, height, 0) for id_ in ids]
+    pictures = [ImageTask(id_, ImageModel.QWEN_IMAGE, "", width, height, 0) for id_ in ids]
     clips = [VideoTask(id_, model, "", Path(), frames, spec.fps, 0) for id_ in ids]
     # Keyframes and clips are two sessions, because the user reviews the pictures in between.
     pictures_units = provider.estimate(pictures, Gpu.L4).units

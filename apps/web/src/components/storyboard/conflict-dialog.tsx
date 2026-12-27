@@ -12,6 +12,7 @@ const FIELD_NAMES: Record<Conflict["field"], string> = {
   topic: "Topic",
   language: "Language",
   preset: "Look",
+  image_model: "Picture model",
   captions: "Captions",
   narration: "Narration",
   image_prompt: "Picture",
@@ -78,7 +79,9 @@ function FieldText({ draft, conflict }: { draft: Draft; conflict: Conflict }) {
   if (value === null || value === "") return <em className="text-muted-foreground">Empty</em>;
   if (conflict.field === "language") return LANGUAGES[draft.settings.language];
   const named = [...(catalogue.data?.presets ?? [])].find(({ id }) => id === value)?.name;
-  const model = catalogue.data?.video_models.find(({ id }) => id === value)?.label;
+  if (value === "recommended") return "Recommended for the look";
+  const models = [...(catalogue.data?.image_models ?? []), ...(catalogue.data?.video_models ?? [])];
+  const model = models.find(({ id }) => id === value)?.label;
   return named ?? model ?? String(value);
 }
 

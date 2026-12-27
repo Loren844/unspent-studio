@@ -18,6 +18,7 @@ from rich.table import Table
 from studio_api.app import WEB_BUILD, create_app
 from studio_core.compute.base import Gpu
 from studio_core.errors import StudioError
+from studio_core.models import ImageModelChoice
 from studio_core.schema import (
     AssetState,
     CaptionStyle,
@@ -164,14 +165,23 @@ def settings(
     title: Annotated[str | None, typer.Option()] = None,
     language: Annotated[Language | None, typer.Option()] = None,
     preset: Annotated[PresetId | None, typer.Option()] = None,
+    image_model: Annotated[
+        ImageModelChoice | None, typer.Option(help="Model that draws the keyframes.")
+    ] = None,
     captions: Annotated[CaptionStyle | None, typer.Option()] = None,
     voice: Annotated[str | None, typer.Option(help="Voice id, see `voices list`.")] = None,
     speed: Annotated[float | None, typer.Option(min=0.7, max=1.4)] = None,
 ) -> None:
-    """Change the voice, look, language or captions. Only affected files are made again."""
+    """Change the voice, look or other settings. Only affected files are made again."""
     with open_studio() as studio:
         loaded = studio.store.load(project_id)
-        changes = ProjectSettings(title=title, language=language, preset=preset, captions=captions)
+        changes = ProjectSettings(
+            title=title,
+            language=language,
+            preset=preset,
+            image_model=image_model,
+            captions=captions,
+        )
         if voice is not None or speed is not None:
             changes.voice = studio.adjust_voice(loaded.project.voice, voice, speed)
         studio.edit(project_id, loaded.etag, settings=changes)

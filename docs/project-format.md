@@ -24,6 +24,7 @@ The folder is self-contained: copy it to move or back up a project.
   "topic": "Why tide pools are worth a second look",
   "language": "en",
   "preset": "cinematic",
+  "image_model": "recommended",
   "voice": { "engine": "kokoro", "voice": "am-michael", "speed": 1.0 },
   "captions": "clean",
   "scenes": [
@@ -50,6 +51,7 @@ Fields with a default value are left out of this example.
 |---|---|
 | `language` | `en`, `es`, `fr`, `hi`, `it`, `pt` |
 | `preset` | `cinematic`, `immersive-pov`, `horror-mystery`, `anime`, `product-ugc` |
+| `image_model` | `recommended`, `flux2-klein-4b`, `qwen-image-2512` |
 | `captions` | `pop`, `clean`, `off` |
 | `video_model` | `wan2.2-i2v-14b`, `ltx-2.5` |
 | `voice.engine` | `kokoro`, or `qwen3-tts` for a cloned voice |

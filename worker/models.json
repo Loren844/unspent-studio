@@ -10,6 +10,25 @@
       }
     }
   ],
+  "qwen-image-2512": [
+    {
+      "repo": "Comfy-Org/Qwen-Image",
+      "revision": "1f12b17be14c89b026c51a91d67c32f84bb047bc",
+      "files": {
+        "split_files/diffusion_models/qwen_image_2512_fp8_e4m3fn.safetensors": 20430679144,
+        "split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors": 9384670680,
+        "split_files/vae/qwen_image_vae.safetensors": 253806246
+      }
+    },
+    {
+      "repo": "lightx2v/Qwen-Image-2512-Lightning",
+      "revision": "4609161e308ce82018a42c2a0c9b107e865bb751",
+      "folder": "loras",
+      "files": {
+        "Qwen-Image-2512-Lightning-4steps-V1.0-bf16.safetensors": 849608296
+      }
+    }
+  ],
   "wan2.2-i2v-14b": [
     {
       "repo": "Comfy-Org/Wan-2.2",

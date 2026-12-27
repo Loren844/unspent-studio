@@ -14,6 +14,7 @@ from PIL import Image as Picture
 from pydantic import Field
 from studio_core.compute.base import Gpu
 from studio_core.errors import NotReadyError, StudioError
+from studio_core.models import ImageModelChoice
 from studio_core.presets import PRESETS
 from studio_core.schema import (
     AssetState,
@@ -141,16 +142,22 @@ def _add_project_tools(server: MCPServer, studio: Studio) -> None:
         version: str,
         *,
         preset: PresetId | None = None,
+        image_model: ImageModelChoice | None = None,
         language: Language | None = None,
         captions: CaptionStyle | None = None,
         voice: str | None = None,
         speed: Annotated[float | None, Field(ge=0.7, le=1.4)] = None,
     ) -> ProjectView:
-        """Change the look, language, captions or voice. Leave out what stays the same.
+        """Change the look, picture model, language, captions or voice.
+
+        Leave out what stays the same. The recommended picture model follows the look: change it
+        only when the user asks. A new look or model discards the keyframes and their clips.
 
         A wrong voice id returns the list of voices available for the language.
         """
-        settings = ProjectSettings(preset=preset, language=language, captions=captions)
+        settings = ProjectSettings(
+            preset=preset, image_model=image_model, language=language, captions=captions
+        )
         if voice is not None or speed is not None:
             current = studio.store.load(project_id).project.voice
             settings.voice = studio.adjust_voice(current, voice, speed)

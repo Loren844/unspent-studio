@@ -35,6 +35,11 @@ describe("predictImpact", () => {
     expect(impact).toMatchObject({ narrations: [], keyframes: [1, 2], clips: [1, 2] });
   });
 
+  test("another picture model resets every picture", () => {
+    const impact = predict((draft) => (draft.settings.image_model = "flux2-klein-4b"));
+    expect(impact).toMatchObject({ narrations: [], keyframes: [1, 2], clips: [1, 2] });
+  });
+
   test("moving scenes or changing captions only resets the export", () => {
     const only = {
       narrations: [],

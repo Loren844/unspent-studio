@@ -5,6 +5,7 @@ from pathlib import Path
 from studio_core.compute.base import ImageTask, Task, VideoTask
 from studio_core.errors import NotReadyError
 from studio_core.fingerprints import image_prompt, motion_prompt
+from studio_core.presets import image_model
 from studio_core.schema import Project, Scene
 from studio_core.timing import plan_clip
 
@@ -16,7 +17,7 @@ def image_task(project: Project, scene: Scene) -> ImageTask:
     width, height = KEYFRAME_SIZE
     return ImageTask(
         scene_id=scene.id,
-        model=scene.image_model,
+        model=image_model(project),
         prompt=image_prompt(project, scene),
         width=width,
         height=height,

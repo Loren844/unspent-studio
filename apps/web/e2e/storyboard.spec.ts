@@ -31,6 +31,20 @@ test("text changed in two places is never lost", async ({ page, request }) => {
   expect((await readProject(request, id)).project.scenes[0]?.narration).toBe("My version.");
 });
 
+test("the picture model follows the look until one is chosen", async ({ page, request }) => {
+  const id = await createProject(request, "Models");
+  await page.goto(`/storyboard/?project=${id}`);
+  const model = page.getByLabel("Picture model");
+  await expect(model.locator("option:checked")).toHaveText("Qwen-Image 2512, best for this look");
+  await page.getByLabel("Look").selectOption("anime");
+  await expect(model.locator("option:checked")).toHaveText("FLUX.2 klein 4B, best for this look");
+
+  await model.selectOption("qwen-image-2512");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(savedMessage(page)).toBeVisible();
+  expect((await readProject(request, id)).project.image_model).toBe("qwen-image-2512");
+});
+
 test("unsaved text survives a reload", async ({ page, request }) => {
   const id = await createProject(request, "Reloaded");
   await page.goto(`/storyboard/?project=${id}`);

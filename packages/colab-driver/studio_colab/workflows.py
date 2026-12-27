@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from studio_core.compute.base import Gpu, ImageTask, Task
-from studio_core.models import VideoModel
+from studio_core.models import ImageModel, VideoModel
 
 WORKER = Path(__file__).resolve().parents[3] / "worker"
 
@@ -24,9 +24,12 @@ def build_workflow(task: Task, gpu: Gpu, keyframe: str | None) -> Workflow:
     workflow: Workflow = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(task, ImageTask):
         _set(workflow, "Prompt", text=task.prompt)
-        _set(workflow, "Noise", noise_seed=task.seed)
-        for node in ("Canvas", "Schedule"):
-            _set(workflow, node, width=task.width, height=task.height)
+        _set(workflow, "Canvas", width=task.width, height=task.height)
+        if task.model is ImageModel.FLUX2_KLEIN:
+            _set(workflow, "Noise", noise_seed=task.seed)
+            _set(workflow, "Schedule", width=task.width, height=task.height)
+        else:
+            _set(workflow, "Noise", seed=task.seed)
         return workflow
 
     width, height = VIDEO_SIZES[task.model][gpu]

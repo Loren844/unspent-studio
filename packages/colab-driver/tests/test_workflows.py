@@ -7,14 +7,22 @@ from studio_colab.workflows import WORKER, build_workflow
 from studio_core.compute.base import Gpu, ImageTask, Task, VideoTask
 from studio_core.models import ImageModel, VideoModel
 
-IMAGE = ImageTask("s1", ImageModel.FLUX2_KLEIN, "A pool", 1088, 1920, 7)
+
+def picture(model: ImageModel) -> ImageTask:
+    return ImageTask("s1", model, "A pool", 1088, 1920, 7)
+
+
+IMAGE = picture(ImageModel.FLUX2_KLEIN)
 
 
 def clip(model: VideoModel) -> VideoTask:
     return VideoTask("s1", model, "Push in", Path("key.png"), frames=49, fps=24, seed=11)
 
 
-TASKS: list[Task] = [IMAGE, *(clip(model) for model in VideoModel)]
+TASKS: list[Task] = [
+    *(picture(model) for model in ImageModel),
+    *(clip(model) for model in VideoModel),
+]
 
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda task: task.model.value)
@@ -53,6 +61,19 @@ def test_every_model_file_a_workflow_loads_is_downloaded(task: Task) -> None:
         if isinstance(value, str) and value.endswith(".safetensors")
     }
     assert loaded == downloaded
+
+
+@pytest.mark.parametrize("task", TASKS, ids=lambda task: task.model.value)
+@pytest.mark.parametrize("gpu", list(Gpu))
+def test_every_model_has_an_estimate(task: Task, gpu: Gpu, tmp_path: Path) -> None:
+    assert estimate([task], gpu, Measurements(tmp_path / "none.json")).units > 0
+
+
+def test_a_file_without_a_folder_says_where_it_goes() -> None:
+    catalogue = json.loads((WORKER / "models.json").read_text())
+    for source in (source for sources in catalogue.values() for source in sources):
+        for name in source["files"]:
+            assert source.get("folder") or Path(name).parent.name
 
 
 def test_estimates_use_measurements_once_they_exist(tmp_path: Path) -> None:

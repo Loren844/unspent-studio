@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 
 import { MusicTrack } from "@/components/storyboard/music-track";
 import { Field, Input, NativeSelect, Textarea } from "@/components/ui/field";
-import type { CaptionStyle, PresetId } from "@/lib/api-types";
+import type { CaptionStyle, ImageModelChoice, PresetId } from "@/lib/api-types";
 import { cn } from "@/lib/cn";
 import type { DraftSettings } from "@/lib/draft";
 import { isLanguage, LANGUAGES } from "@/lib/languages";
@@ -26,6 +26,10 @@ export function ProjectPanel() {
   const contentId = useId();
   const { settings } = draft;
   const preset = catalogue.data?.presets.find(({ id }) => id === settings.preset);
+
+  const imageModels = catalogue.data?.image_models ?? [];
+  const recommended = imageModels.find(({ id }) => id === preset?.image_model);
+  const imageModel = imageModels.find(({ id }) => id === settings.image_model) ?? recommended;
 
   const change = (changes: Partial<DraftSettings>) =>
     edit((current) => ({ ...current, settings: { ...current.settings, ...changes } }));
@@ -85,6 +89,23 @@ export function ProjectPanel() {
             {catalogue.data?.presets.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field id="image-model" label="Picture model" hint={imageModel?.summary}>
+          <NativeSelect
+            id="image-model"
+            aria-describedby="image-model-hint"
+            value={settings.image_model}
+            onChange={(event) => change({ image_model: event.target.value as ImageModelChoice })}
+          >
+            <option value="recommended">
+              {recommended ? `${recommended.label}, best for this look` : "Best for this look"}
+            </option>
+            {imageModels.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
               </option>
             ))}
           </NativeSelect>

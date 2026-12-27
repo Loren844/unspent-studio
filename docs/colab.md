@@ -36,6 +36,7 @@ When Colab has no GPU, try again later. Do not retry in a loop: Google may restr
 
 | Model | Download on the VM | Default GPU |
 |---|---|---|
+| Qwen-Image 2512 (keyframes) | 31 GB | L4 |
 | FLUX.2 klein 4B (keyframes) | 16 GB | L4 |
 | Wan 2.2 I2V 14B (clips) | 38 GB | A100, or L4 at 480x832 |
 | LTX-2.5 (clips) | 40 GB | L4 |
@@ -45,6 +46,19 @@ These downloads happen on Google's network, not yours, but the VM costs units wh
 ## Other notebooks
 
 You can keep your own Colab notebooks open: the studio only stops the VM it started, which it recognizes by name. There is one exception, when the Colab API is not connected. If a request for a GPU then times out, Colab may still create the VM, without a name. For the next 10 minutes, the studio stops any new unnamed session with that GPU, so do not open one meanwhile.
+
+## Picture models
+
+The studio picks one model per video, the one that suits its look:
+
+| Look | Model |
+|---|---|
+| Cinematic, Horror / Mystery, Product / UGC | Qwen-Image 2512 |
+| Immersive POV, Anime | FLUX.2 klein 4B |
+
+The choice comes from giving both the same ten prompts, one try each, so take it as a starting point. Qwen-Image followed long descriptions more closely and drew the same character from one scene to the next. FLUX.2 klein is faster, costs about 0.1 to 0.2 units less per video, and did better with first-person hands and flat drawings.
+
+Change it under **Picture model** in the storyboard, or with `uv run unspent settings PROJECT --image-model flux2-klein-4b`. The keyframes and their clips are then made again.
 
 ## Cost
 
@@ -57,12 +71,13 @@ Measured on one account in December 2026, with Wan 2.2:
 | | L4 | A100 |
 |---|---|---|
 | Units per hour | 2.73 | 9.59 |
-| Preparing the VM, before the first picture | 2.5 min | - |
+| Preparing the VM, before the first picture with FLUX.2 klein | 2.5 min | - |
 | Preparing the VM, before the first clip | 4 to 9 min | 3 min |
-| One picture | 8 s | - |
+| One picture, FLUX.2 klein | 8 s | - |
+| One picture, Qwen-Image | 13 s | - |
 | One second of clip | 25 s at 480x832 | 28 s at 720x1280 |
 
-On an L4, the first clip of a session takes about 80 s more, while the model loads. An A100 gives sharper clips, but for the same length it costs about four times as much, and Colab often has none.
+On an L4, the first clip of a session takes about 80 s more, while the model loads, and the first Qwen-Image picture about 100 s more. An A100 gives sharper clips, but for the same length it costs about four times as much, and Colab often has none.
 
 The home page and `uv run unspent account` turn your balance into seconds of video. They count whole 30-second shorts of seven scenes: one session for the pictures on an L4, then one for the clips. Second takes are not included. Before your first session, the count uses reference values, which are more cautious than the speeds above. That is the difference between the low and high figures in the README.
 

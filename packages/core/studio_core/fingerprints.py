@@ -8,7 +8,7 @@ import hashlib
 import json
 
 from studio_core.models import VIDEO_MODELS
-from studio_core.presets import PRESETS
+from studio_core.presets import PRESETS, image_model
 from studio_core.schema import Asset, AssetState, CaptionStyle, Project, Scene
 from studio_core.timing import is_too_long, plan_clip, scene_seconds
 
@@ -37,7 +37,7 @@ def voice_fingerprint(project: Project, scene: Scene) -> str:
 
 
 def image_fingerprint(project: Project, scene: Scene) -> str:
-    return _digest("image", image_prompt(project, scene), scene.image_model, scene.seed)
+    return _digest("image", image_prompt(project, scene), image_model(project), scene.seed)
 
 
 def video_fingerprint(project: Project, scene: Scene) -> str | None:
