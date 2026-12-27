@@ -86,6 +86,12 @@ function ApprovalForm({
   const balance = compute?.account.balance ?? null;
   const work = plural(scenes.length, kind === "keyframes" ? "keyframe" : "clip");
 
+  function changeGpu(option: Gpu) {
+    // A limit is chosen against one estimate, and the next GPU has another.
+    setTypedUnits(null);
+    onGpuChange(option);
+  }
+
   function approve(event: FormEvent) {
     event.preventDefault();
     void start(async () => {
@@ -137,14 +143,14 @@ function ApprovalForm({
                 type="radio"
                 name="gpu"
                 checked={chosenGpu === option}
-                onChange={() => onGpuChange(option)}
+                onChange={() => changeGpu(option)}
                 className="size-4"
               />
               {option}
             </label>
           ))}
         </div>
-        {gpu === "A100" && (
+        {chosenGpu === "A100" && (
           <label className="flex min-h-6 items-center gap-2">
             <input
               type="checkbox"

@@ -21,26 +21,41 @@ export function ContactSheet() {
         Contact sheet
       </h2>
       <ol className="grid grid-cols-3 gap-x-3 gap-y-4 rounded-sm bg-rebate p-3">
-        {scenes.map((scene) => (
-          <li key={scene.id}>
-            <Link href={routes.storyboard(id, scene.id)} className="group grid gap-1.5 rounded-sm">
-              <span className="flex items-baseline justify-between text-sm">
-                <span aria-hidden className="text-lg leading-none font-slate">
-                  {scene.order}
+        {scenes.map((scene) => {
+          const status = describeScene(scene);
+          const isFailed = status === "Failed";
+          return (
+            <li key={scene.id}>
+              <Link
+                href={routes.storyboard(id, scene.id)}
+                className="group grid gap-1.5 rounded-sm"
+              >
+                <span className="flex items-baseline justify-between text-sm">
+                  <span aria-hidden className="text-lg leading-none font-slate">
+                    {scene.order}
+                  </span>
+                  <span className="sr-only">Scene {scene.order}.</span>
+                  <span className={isFailed ? "text-destructive" : "text-muted-foreground"}>
+                    {status}
+                  </span>
                 </span>
-                <span className="sr-only">Scene {scene.order}.</span>
-                <span className="text-muted-foreground">{describeScene(scene)}</span>
-              </span>
-              <Picture scene={scene} projectId={id} />
-            </Link>
-          </li>
-        ))}
+                <Picture scene={scene} projectId={id} isFailed={isFailed} />
+              </Link>
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
 }
 
-function Picture({ scene, projectId }: { scene: Scene; projectId: string }) {
+interface PictureProps {
+  scene: Scene;
+  projectId: string;
+  isFailed: boolean;
+}
+
+function Picture({ scene, projectId, isFailed }: PictureProps) {
   const { image, video } = scene;
   const isRendering = image.state === "running" || video.state === "running";
   return (
@@ -48,6 +63,7 @@ function Picture({ scene, projectId }: { scene: Scene; projectId: string }) {
       src={image.state === "done" && image.path ? fileUrl(projectId, image.path) : null}
       className={cn(
         "bg-card ring-1 ring-border group-hover:ring-foreground",
+        isFailed && "ring-destructive",
         isRendering && "ring-2 ring-primary",
       )}
     >

@@ -108,10 +108,21 @@ test("the chosen GPU stays selected while its cost is estimated", async ({ page,
   await page.getByRole("button", { name: "Record 2 scenes" }).click();
   const start = page.getByRole("button", { name: "Render 2 keyframes" });
   await expect(start).toBeEnabled();
+  const cap = page.getByLabel("Stop at (units)");
+  const suggested = await cap.inputValue();
+  await cap.fill("40");
   // `check` fails if the choice jumps back before the new estimate arrives.
   await page.getByRole("radio", { name: "A100" }).check();
   await expect(start).toBeDisabled();
+  await expect(page.getByLabel("If no A100 is available")).toBeVisible();
+  await expect(page.getByText("L4 rate")).toBeVisible();
   await expect(page.getByText("A100 rate")).toBeVisible();
+
+  // A limit typed for one GPU is not carried over to another.
+  await expect(cap).not.toHaveValue("40");
+  await cap.fill("40");
+  await page.getByRole("radio", { name: "L4" }).check();
+  await expect(cap).toHaveValue(suggested);
 });
 
 test("a video that waits for a GPU offers nothing else to start", async ({ page, request }) => {
