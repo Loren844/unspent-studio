@@ -119,7 +119,15 @@ def test_a_render_without_a_valid_quote_is_forbidden(
 
 @pytest.mark.parametrize(
     "headers",
-    [{"Host": "evil.example"}, {"Origin": "https://evil.example"}, {"Origin": "null"}],
+    [
+        {"Host": "evil.example"},
+        {"Host": "[::1"},
+        {"Origin": "https://evil.example"},
+        {"Origin": "null"},
+        {"Origin": "file://localhost"},
+        {"Origin": "http://[::1"},
+        {"Sec-Fetch-Site": "cross-site"},
+    ],
 )
 def test_other_web_sites_are_kept_out(client: TestClient, headers: dict[str, str]) -> None:
     assert client.get("/api/projects", headers=headers).status_code == 403
@@ -138,6 +146,31 @@ def test_only_media_files_are_served(
 ) -> None:
     encoded = path.replace("..", "%2e%2e")
     assert client.get(f"/api/projects/tide-pools/files/{encoded}").status_code == 404
+
+
+def test_a_link_on_another_site_can_open_the_studio(client: TestClient) -> None:
+    assert client.get("/", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("name", "served_as"),
+    [
+        ("page.html", "application/octet-stream"),
+        ("drawing.svg", "application/octet-stream"),
+        ("no-extension", "application/octet-stream"),
+        ("track.flac", "audio/flac"),
+        ("track.MP3", "audio/mpeg"),
+    ],
+)
+def test_a_file_from_someone_else_cannot_run_scripts(
+    client: TestClient, project: dict[str, Any], tmp_path: Path, name: str, served_as: str
+) -> None:
+    folder = tmp_path / "projects" / "tide-pools" / "music"
+    folder.mkdir()
+    (folder / name).write_text("<script>alert(1)</script>")
+    response = client.get(f"/api/projects/tide-pools/files/music/{name}")
+    assert response.headers["content-type"] == served_as
+    assert response.headers["x-content-type-options"] == "nosniff"
 
 
 def test_changes_made_outside_the_api_are_pushed(

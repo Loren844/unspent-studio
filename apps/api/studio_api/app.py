@@ -45,6 +45,27 @@ from studio_api.views import (
 
 WEB_BUILD = Path(__file__).resolve().parents[2] / "web" / "out"
 _MEDIA_FOLDERS = ("assets", "exports", "music")
+_MEDIA_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+    ".wav": "audio/wav",
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".flac": "audio/flac",
+    ".ogg": "audio/ogg",
+    ".oga": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".aif": "audio/aiff",
+    ".aiff": "audio/aiff",
+}
+"""Any other file is only offered as a download. A project received from someone else could hold a
+page or an SVG, and a browser would run its scripts with full access to the studio."""
 _MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 _STATUS_CODES: tuple[tuple[type[StudioError], int], ...] = (
     (NotFoundError, 404),
@@ -151,8 +172,15 @@ def _projects(studio: Studio) -> APIRouter:
         is_media = any(file.is_relative_to(folder / name) for name in _MEDIA_FOLDERS)
         if not is_media or not file.is_file():
             raise NotFoundError(f"There is no file '{path}' in this project.")
-        # Names contain a hash, so the content behind a URL never changes.
-        return FileResponse(file, headers={"Cache-Control": "private, max-age=31536000, immutable"})
+        return FileResponse(
+            file,
+            media_type=_MEDIA_TYPES.get(file.suffix.lower(), "application/octet-stream"),
+            headers={
+                # Names contain a hash, so the content behind a URL never changes.
+                "Cache-Control": "private, max-age=31536000, immutable",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     return router
 
