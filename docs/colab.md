@@ -71,7 +71,7 @@ Measured on one account in December 2026, with Wan 2.2:
 | | L4 | A100 |
 |---|---|---|
 | Units per hour | 2.73 | 9.59 |
-| Preparing the VM, before the first picture with FLUX.2 klein | 2.5 min | - |
+| Preparing the VM, before the first picture | 2.5 min with FLUX.2 klein, 3 min with Qwen-Image | - |
 | Preparing the VM, before the first clip | 4 to 9 min | 3 min |
 | One picture, FLUX.2 klein | 8 s | - |
 | One picture, Qwen-Image | 13 s | - |

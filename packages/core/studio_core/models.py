@@ -27,6 +27,9 @@ class ImageModelSpec:
     label: str
     license: str
     summary: str
+    width: int
+    height: int
+    """The vertical size the model draws best. Clips and exports crop it to 9:16."""
 
 
 IMAGE_MODELS: dict[ImageModel, ImageModelSpec] = {
@@ -34,11 +37,15 @@ IMAGE_MODELS: dict[ImageModel, ImageModelSpec] = {
         label="FLUX.2 klein 4B",
         license="Apache-2.0",
         summary="The fastest one. Good at close-ups and clean drawings.",
+        width=1088,
+        height=1920,
     ),
     ImageModel.QWEN_IMAGE: ImageModelSpec(
         label="Qwen-Image 2512",
         license="Apache-2.0",
         summary="Follows detailed prompts more closely. Slower to start.",
+        width=928,
+        height=1664,
     ),
 }
 

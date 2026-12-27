@@ -5,22 +5,21 @@ from pathlib import Path
 from studio_core.compute.base import ImageTask, Task, VideoTask
 from studio_core.errors import NotReadyError
 from studio_core.fingerprints import image_prompt, motion_prompt
+from studio_core.models import IMAGE_MODELS
 from studio_core.presets import image_model
 from studio_core.schema import Project, Scene
 from studio_core.timing import plan_clip
 
-KEYFRAME_SIZE = (1088, 1920)
-"""Full frame, rounded up to the multiple of 16 image models need."""
-
 
 def image_task(project: Project, scene: Scene) -> ImageTask:
-    width, height = KEYFRAME_SIZE
+    model = image_model(project)
+    spec = IMAGE_MODELS[model]
     return ImageTask(
         scene_id=scene.id,
-        model=image_model(project),
+        model=model,
         prompt=image_prompt(project, scene),
-        width=width,
-        height=height,
+        width=spec.width,
+        height=spec.height,
         seed=scene.seed,
     )
 

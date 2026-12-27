@@ -5,9 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from studio_core.compute.base import ComputeProvider, Gpu, ImageTask, VideoTask
-from studio_core.models import VIDEO_MODELS, ImageModel, VideoModel
-
-from studio_pipeline.tasks import KEYFRAME_SIZE
+from studio_core.models import IMAGE_MODELS, VIDEO_MODELS, ImageModel, VideoModel
 
 SHORT_SECONDS = 30
 _SCENES = 7
@@ -24,12 +22,14 @@ class Capacity:
 
 def capacities(provider: ComputeProvider, balance: float) -> tuple[Capacity, ...]:
     """What `balance` covers with clips on each GPU, when no picture or clip is made twice."""
-    width, height = KEYFRAME_SIZE
+    picture = IMAGE_MODELS[ImageModel.QWEN_IMAGE]
     model = VideoModel.WAN22
     spec = VIDEO_MODELS[model]
     frames = spec.frames_for(SHORT_SECONDS / _SCENES)
     ids = [str(number) for number in range(_SCENES)]
-    pictures = [ImageTask(id_, ImageModel.QWEN_IMAGE, "", width, height, 0) for id_ in ids]
+    pictures = [
+        ImageTask(id_, ImageModel.QWEN_IMAGE, "", picture.width, picture.height, 0) for id_ in ids
+    ]
     clips = [VideoTask(id_, model, "", Path(), frames, spec.fps, 0) for id_ in ids]
     # Keyframes and clips are two sessions, because the user reviews the pictures in between.
     pictures_units = provider.estimate(pictures, Gpu.L4).units

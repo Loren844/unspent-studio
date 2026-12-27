@@ -74,7 +74,7 @@ The details are in [the architecture](docs/architecture.md).
 
 - Colab does not guarantee GPUs. When no A100 is available, clips are rendered on an L4 at a lower resolution.
 - Each session starts by downloading 16 to 40 GB of models on the VM, which takes part of the units. Rendering all scenes in one batch is cheaper.
-- Real renders were done with FLUX.2 klein, Wan 2.2 and Kokoro. Qwen-Image was tried on a real Colab GPU too, but not yet from start to finish in the studio. LTX-2.5 and voice cloning are covered by automated tests only.
+- Real renders were done with Qwen-Image, FLUX.2 klein, Wan 2.2 and Kokoro. LTX-2.5 and voice cloning are covered by automated tests only.
 - Six languages: English, Spanish, French, Hindi, Italian and Portuguese.
 - It does not publish videos for you.
 
