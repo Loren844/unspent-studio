@@ -70,7 +70,7 @@ function NewProjectForm() {
       <Field
         id="topic"
         label="Topic"
-        hint="What the video is about, as a note for you or your assistant. You write the scenes next."
+        hint="What the video is about. The scenes come next: get them from a chatbot, or write them."
       >
         <Textarea
           id="topic"

@@ -38,8 +38,9 @@ export function Introduction({ onCreate }: { onCreate: () => void }) {
           Vertical videos from the Colab units you already pay for
         </h1>
         <p className="max-w-prose text-lg text-muted-foreground">
-          Write the scenes. This computer records the narration and edits the video. A Colab GPU
-          renders the pictures and clips, after you have seen the cost and approved it.
+          Bring a topic. Your chatbot writes the script, or you do. This computer records the
+          narration and edits the video. A Colab GPU renders the pictures and clips, after you have
+          seen the cost and approved it.
         </p>
         <div className="flex flex-wrap gap-3">
           <Button onClick={onCreate}>

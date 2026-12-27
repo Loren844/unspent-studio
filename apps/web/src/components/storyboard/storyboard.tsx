@@ -4,18 +4,17 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { JobStrip } from "@/components/shell/job-strip";
+import { EmptyStoryboard } from "@/components/storyboard/empty-storyboard";
 import { Monitor } from "@/components/storyboard/monitor";
 import { ProjectPanel } from "@/components/storyboard/project-panel";
 import { Reel } from "@/components/storyboard/reel";
 import { SaveBar } from "@/components/storyboard/save-bar";
 import { SceneInspector } from "@/components/storyboard/scene-inspector";
-import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import type { SceneDraft } from "@/lib/api-types";
 import { newScene } from "@/lib/draft";
+import { MAX_SCENES } from "@/lib/script";
 import { useProject } from "@/state/project";
-
-/** The API accepts this many scenes in a project. */
-const MAX_SCENES = 30;
 
 /** Monitor and inspector for one scene, above the reel with all of them. */
 export function Storyboard() {
@@ -51,6 +50,11 @@ export function Storyboard() {
     const scene = newScene(scenes.at(-1)?.video_model ?? "wan2.2-i2v-14b");
     edit((current) => ({ ...current, scenes: [...current.scenes, scene] }));
     select(scene.id);
+  }
+
+  function fillWith(script: SceneDraft[]) {
+    edit((current) => ({ ...current, scenes: script }));
+    select(script[0]?.id ?? null);
   }
 
   function removeScene(id: string) {
@@ -89,7 +93,7 @@ export function Storyboard() {
               />
             </>
           ) : (
-            <EmptyStoryboard onAdd={addScene} />
+            <EmptyStoryboard onAdd={addScene} onScript={fillWith} />
           )}
         </div>
         <div className="sticky bottom-0 z-20 border-t bg-background lg:static">
@@ -104,20 +108,5 @@ export function Storyboard() {
         </div>
       </main>
     </>
-  );
-}
-
-function EmptyStoryboard({ onAdd }: { onAdd: () => void }) {
-  return (
-    <div className="grid place-content-center gap-4 px-4 py-16 lg:col-span-2">
-      <h2 className="text-3xl font-slate">Write the first scene</h2>
-      <p className="max-w-prose text-muted-foreground">
-        A scene is one line of narration and one picture that comes to life. Four to eight scenes of
-        a sentence each make a short of about 30 seconds.
-      </p>
-      <Button onClick={onAdd} className="justify-self-start">
-        Add a scene
-      </Button>
-    </div>
   );
 }
