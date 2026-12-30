@@ -338,6 +338,7 @@ export function MeshViewer({
       <div className="relative flex-1">
         <div
           ref={hostRef}
+          role="region"
           aria-label="Interactive 3D model viewer"
           className="h-full min-h-[22rem] w-full cursor-grab active:cursor-grabbing lg:min-h-[28rem]"
         />

@@ -236,6 +236,31 @@ def test_prepare_for_print_levels_tilted_sculpted_base(tmp_path: Path) -> None:
     assert (bed_xy[:, 1].max() - bed_xy[:, 1].min()) > 35.0
 
 
+def test_prepare_for_print_splits_pinched_non_manifold_edge(tmp_path: Path) -> None:
+    # Two equal-sized cubes sharing a single diagonal edge create 1 pinched 4-face edge.
+    c1 = _unit_cube(offset=(-0.5, -0.5, 0.0), size=1.0)
+    c2 = _unit_cube(offset=(0.5, 0.5, 0.0), size=1.0)
+    pinched = merge_meshes([c1, c2])
+    src = tmp_path / "pinched.glb"
+    write_glb(pinched, src)
+
+    report = prepare_for_print(
+        src,
+        mode=MeshOutputMode.PRINT_FDM,
+        config=PrintConfig(
+            scale_preset=PrintScalePreset.LARGE_50,
+            base_preset=PrintBasePreset.NONE,
+            remove_floating_islands=False,
+        ),
+        stl_out=tmp_path / "unpinched.stl",
+        threemf_out=tmp_path / "unpinched.3mf",
+        preview_glb_out=tmp_path / "unpinched.glb",
+        title="Unpinched",
+    )
+    assert report.open_edges == 0
+    assert report.non_manifold_edges == 0
+    assert report.watertight is True
+
 
 def test_resolve_mesh_model_matrix() -> None:
     assert (

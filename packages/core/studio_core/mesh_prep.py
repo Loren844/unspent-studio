@@ -71,6 +71,8 @@ _LEVEL_MIN_TILT_DEG = 0.5
 _LEVEL_MAX_TILT_DEG = 25.0
 _LEVEL_MIN_TRIS = 2
 _LEVEL_ITERS = 5
+_PINCH_SEPARATION_REL = 1e-5
+_MAX_PINCH_EDGES = 128
 
 _CONTENT_TYPES_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -750,6 +752,124 @@ def _overhang_percent(mesh: TriangleMesh, threshold_deg: float) -> float:
     return round(min(100.0, overhang_area / total_area * 100.0), 1)
 
 
+def _edge_fan_components(
+    faces: NDArray[np.int32], vid: int, cut_edge: tuple[int, int]
+) -> list[list[int]]:
+    """Split faces around `vid` into edge-connected fans when `cut_edge` is severed."""
+    inc = [int(fi) for fi in np.flatnonzero((faces == vid).any(axis=1))]
+    edge_to_faces: dict[tuple[int, int], list[int]] = defaultdict(list)
+    for fi in inc:
+        for raw_other in faces[fi]:
+            other = int(raw_other)
+            if other == vid:
+                continue
+            key = (vid, other) if vid < other else (other, vid)
+            if key != cut_edge:
+                edge_to_faces[key].append(fi)
+    adj: dict[int, list[int]] = {fi: [] for fi in inc}
+    for shared in edge_to_faces.values():
+        if len(shared) == _MANIFOLD_EDGE_USES:
+            adj[shared[0]].append(shared[1])
+            adj[shared[1]].append(shared[0])
+    seen: set[int] = set()
+    components: list[list[int]] = []
+    for start in inc:
+        if start in seen:
+            continue
+        comp: list[int] = []
+        queue = deque([start])
+        seen.add(start)
+        while queue:
+            cur = queue.popleft()
+            comp.append(cur)
+            for nb in adj[cur]:
+                if nb not in seen:
+                    seen.add(nb)
+                    queue.append(nb)
+        components.append(comp)
+    return components
+
+
+def _sheet_average_normal(
+    verts: NDArray[np.float32], faces: NDArray[np.int32], face_ids: list[int]
+) -> NDArray[np.float64]:
+    tris = verts[faces[face_ids]].astype(np.float64)
+    normal = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]).sum(axis=0)
+    length = float(np.linalg.norm(normal))
+    return np.asarray(normal / length, dtype=np.float64) if length > _EPS_NORM else np.zeros(3)
+
+
+def _split_one_pinched_edge(
+    verts_list: list[NDArray[np.float32]],
+    verts_arr: NDArray[np.float32],
+    faces: NDArray[np.int32],
+    edge: tuple[int, int],
+    nudge: float,
+) -> bool:
+    a, b = edge
+    inc_edge = {
+        int(fi) for fi in np.flatnonzero(((faces == a).any(axis=1)) & ((faces == b).any(axis=1)))
+    }
+    if len(inc_edge) <= _MANIFOLD_EDGE_USES:
+        return False
+    fans_a = sorted(_edge_fan_components(faces, a, edge), key=len, reverse=True)
+    fans_b = _edge_fan_components(faces, b, edge)
+    b_by_pair: dict[frozenset[int], list[int]] = {}
+    for fan in fans_b:
+        pair = frozenset(fan) & inc_edge
+        if len(pair) == _MANIFOLD_EDGE_USES and pair not in b_by_pair:
+            b_by_pair[pair] = fan
+
+    changed = False
+    for fan_a in fans_a[1:]:
+        pair = frozenset(fan_a) & inc_edge
+        fan_b = b_by_pair.get(pair)
+        if fan_b is None:
+            continue
+        na = _sheet_average_normal(verts_arr, faces, fan_a)
+        nb = _sheet_average_normal(verts_arr, faces, fan_b)
+        a_new = len(verts_list)
+        b_new = a_new + 1
+        verts_list.append((verts_list[a].astype(np.float64) - na * nudge).astype(np.float32))
+        verts_list.append((verts_list[b].astype(np.float64) - nb * nudge).astype(np.float32))
+        for fi in fan_a:
+            faces[fi, faces[fi] == a] = a_new
+        for fi in fan_b:
+            faces[fi, faces[fi] == b] = b_new
+        changed = True
+    return changed
+
+
+def _split_pinched_edges(mesh: TriangleMesh) -> TriangleMesh:
+    """Separate pinched Dual Contouring edges where two manifold sheets graze along one edge."""
+    edges = np.vstack([mesh.faces[:, [0, 1]], mesh.faces[:, [1, 2]], mesh.faces[:, [2, 0]]])
+    edges.sort(axis=1)
+    unique_edges, counts = np.unique(edges, axis=0, return_counts=True)
+    bad_edges = unique_edges[counts > _MANIFOLD_EDGE_USES]
+    if len(bad_edges) == 0 or len(bad_edges) > _MAX_PINCH_EDGES:
+        return mesh
+
+    low, high = mesh.bounds
+    diag = float(np.linalg.norm(high.astype(np.float64) - low.astype(np.float64)))
+    nudge = max(diag * _PINCH_SEPARATION_REL, _EPS_HEIGHT)
+    verts_list = [row.copy() for row in mesh.vertices]
+    faces = mesh.faces.copy()
+    changed = False
+    for raw_a, raw_b in bad_edges:
+        edge = (int(raw_a), int(raw_b))
+        verts_arr = np.asarray(verts_list, dtype=np.float32)
+        if _split_one_pinched_edge(verts_list, verts_arr, faces, edge, nudge):
+            changed = True
+    if not changed:
+        return mesh
+    candidate = TriangleMesh(np.asarray(verts_list, dtype=np.float32), faces)
+    open_before, non_before = _edge_stats(mesh)
+    open_after, non_after = _edge_stats(candidate)
+    if open_after <= open_before and non_after < non_before:
+        return candidate
+    return mesh
+
+
 def _clean_and_orient(
     source_glb: Path, printer: Literal["resin", "fdm"], config: PrintConfig
 ) -> tuple[TriangleMesh, int]:
@@ -760,9 +880,12 @@ def _clean_and_orient(
         mesh, removed_islands = _prune_small_islands(mesh, ratio)
     if _signed_volume(mesh) < 0:
         mesh = TriangleMesh(mesh.vertices, mesh.faces[:, [0, 2, 1]].copy())
-    open_before, _ = _edge_stats(mesh)
+    open_before, non_manifold_before = _edge_stats(mesh)
     if open_before > 0:
         mesh = _fill_small_holes(mesh)
+        _, non_manifold_before = _edge_stats(mesh)
+    if non_manifold_before > 0:
+        mesh = _split_pinched_edges(mesh)
     return mesh, removed_islands
 
 

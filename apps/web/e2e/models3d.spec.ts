@@ -1,10 +1,18 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
 
 // Minimal valid 1x1 PNG buffer for uploading reference photos in E2E tests.
 const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
   "base64",
 );
+
+async function expectAccessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+    .analyze();
+  expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
+}
 
 test("a 3D miniature is generated and prepared for Resin and FDM from the browser", async ({
   page,
@@ -54,3 +62,37 @@ test("a 3D miniature is generated and prepared for Resin and FDM from the browse
 
   await expect(page.getByText(/Watertight solid \(FDM\)/)).toBeVisible({ timeout: 15_000 });
 });
+
+for (const width of [390, 1280]) {
+  test(`3D Studio screens pass accessibility and layout rules at ${width} px`, async ({
+    page,
+    request,
+  }) => {
+    const created = await request.post("/api/models3d", {
+      data: { title: `Accessible 3D ${width}`, mode: "print-fdm" },
+    });
+    const { model } = (await created.json()) as { model: { id: string } };
+    await page.setViewportSize({ width, height: 844 });
+
+    await page.goto("/models3d/");
+    await expect(page.getByRole("heading", { name: `Accessible 3D ${width}` })).toBeVisible();
+    await expectAccessible(page);
+    const listOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(listOverflow).toBeLessThanOrEqual(0);
+
+    await page.getByRole("button", { name: "New 3D model" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expectAccessible(page);
+    await page.keyboard.press("Escape");
+
+    await page.goto(`/models3d/studio/?model=${model.id}`);
+    await expect(page.getByRole("heading", { name: `Accessible 3D ${width}` })).toBeVisible();
+    await expectAccessible(page);
+    const studioOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(studioOverflow).toBeLessThanOrEqual(0);
+  });
+}
