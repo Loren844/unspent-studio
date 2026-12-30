@@ -158,7 +158,8 @@ def test_sculpt_uses_1536_on_a100_and_prunes_to_1024_on_l4() -> None:
     assert "Sculpt 1536 sample" in titles_a100
     remesh_a100 = next(n for n in wf_a100.values() if n["_meta"]["title"] == "Remesh")
     assert remesh_a100["inputs"]["resolution"] == 1024
-    assert remesh_a100["inputs"]["project_back"] == 0.5
+    assert remesh_a100["inputs"]["band"] == 1.0
+    assert remesh_a100["inputs"]["project_back"] == 0.0
     assert remesh_a100["inputs"]["smooth_iters"] == 0
     decimate_a100 = next(n for n in wf_a100.values() if n["_meta"]["title"] == "Decimate")
     assert decimate_a100["inputs"]["target_face_count"] == 350_000
