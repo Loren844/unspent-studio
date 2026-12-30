@@ -126,8 +126,12 @@ def test_multiview_prunes_missing_view_slots_cleanly() -> None:
     assert "left_image" not in sculpt_cond["inputs"] and "right_image" not in sculpt_cond["inputs"]
     remesh = next(n for n in workflow.values() if n["_meta"]["title"] == "Remesh")
     assert remesh["inputs"]["resolution"] == 512
-    assert remesh["inputs"]["sign_mode"]["fill"] == 12.0
+    assert remesh["inputs"]["sign_mode"] == "solid"
+    assert remesh["inputs"]["sign_mode.fill"] == 12.0
+    assert remesh["inputs"]["sign_mode.qef"] is False
     assert remesh["inputs"]["smooth_iters"] == 4
+    decimate = next(n for n in workflow.values() if n["_meta"]["title"] == "Decimate")
+    assert decimate["inputs"]["placement_mode"] == "midpoint"
     sw = next(n for n in workflow.values() if n["_meta"]["title"] == "Remove background front")
     assert sw["inputs"]["switch"] is False
 

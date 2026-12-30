@@ -379,11 +379,9 @@
         0
       ],
       "resolution": 768,
-      "sign_mode": {
-        "sign_mode": "solid",
-        "fill": 20.0,
-        "qef": false
-      },
+      "sign_mode": "solid",
+      "sign_mode.fill": 20.0,
+      "sign_mode.qef": false,
       "band": 1.0,
       "project_back": 0.0,
       "fix_poles": false,
@@ -403,9 +401,7 @@
         0
       ],
       "target_face_count": 200000,
-      "placement_mode": {
-        "placement_mode": "midpoint"
-      }
+      "placement_mode": "midpoint"
     },
     "_meta": {
       "title": "Decimate"

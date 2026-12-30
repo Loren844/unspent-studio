@@ -129,31 +129,43 @@ def _apply_remesh_preset(workflow: Workflow, mode: MeshOutputMode) -> None:
         _set(
             workflow,
             "Remesh",
-            resolution=512,
-            sign_mode={"sign_mode": "solid", "fill": 12.0, "qef": False},
-            band=1.5,
-            smooth_iters=4,
-            drop_small_components=0.015,
+            **{
+                "resolution": 512,
+                "sign_mode": "solid",
+                "sign_mode.fill": 12.0,
+                "sign_mode.qef": False,
+                "band": 1.5,
+                "smooth_iters": 4,
+                "drop_small_components": 0.015,
+            },
         )
     elif mode is MeshOutputMode.PRINT_RESIN:
         _set(
             workflow,
             "Remesh",
-            resolution=768,
-            sign_mode={"sign_mode": "solid", "fill": 20.0, "qef": False},
-            band=1.0,
-            smooth_iters=1,
-            drop_small_components=0.005,
+            **{
+                "resolution": 768,
+                "sign_mode": "solid",
+                "sign_mode.fill": 20.0,
+                "sign_mode.qef": False,
+                "band": 1.0,
+                "smooth_iters": 1,
+                "drop_small_components": 0.005,
+            },
         )
     else:
         _set(
             workflow,
             "Remesh",
-            resolution=768,
-            sign_mode={"sign_mode": "solid", "fill": 20.0, "qef": False},
-            band=1.0,
-            smooth_iters=20,
-            drop_small_components=0.01,
+            **{
+                "resolution": 768,
+                "sign_mode": "solid",
+                "sign_mode.fill": 20.0,
+                "sign_mode.qef": False,
+                "band": 1.0,
+                "smooth_iters": 20,
+                "drop_small_components": 0.01,
+            },
         )
 
 
