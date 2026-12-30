@@ -14,6 +14,20 @@ from studio_assembler.timing import Transcriber, transcribe
 from studio_core.compute.base import Account, ComputeProvider, Gpu
 from studio_core.errors import NotReadyError, StudioError
 from studio_core.media import probe
+from studio_core.mesh_prep import validate_reference_image
+from studio_core.mesh_schema import (
+    MeshProject,
+    MeshProjectSettings,
+    MeshViewInput,
+    apply_mesh_settings,
+)
+from studio_core.mesh_store import LoadedMeshProject, MeshStore
+from studio_core.models import (
+    MeshModelChoice,
+    MeshOutputMode,
+    ViewSlot,
+    default_target_faces,
+)
 from studio_core.presets import PRESETS
 from studio_core.rules import (
     apply_settings,
@@ -56,6 +70,15 @@ from studio_pipeline.local_steps import (
     check_narration,
     record_narration,
 )
+from studio_pipeline.mesh_pipeline import (
+    MeshQuote,
+    MeshRenderRunner,
+    build_mesh_task,
+    check_mesh_approval,
+    make_mesh_quote,
+    prepare_mesh_print_local,
+    release_mesh_interrupted,
+)
 from studio_pipeline.production import (
     Production,
     ProductionFiles,
@@ -95,6 +118,7 @@ class Studio:
         self.settings = settings
         self.provider = provider
         self.store = ProjectStore(settings.projects, keep_simulated=provider.simulated)
+        self.meshes = MeshStore(settings.models3d, keep_simulated=provider.simulated)
         self.voices = VoiceLibrary(settings.voices)
         self._engines = engines
         self._transcriber = transcriber
@@ -480,10 +504,148 @@ class Studio:
             return job
 
     def _release_assets(self, job: Job) -> None:
+        if job.kind is JobKind.MESH3D:
+            self.meshes.update(job.project_id, release_mesh_interrupted)
+            return
         self.store.update(job.project_id, release_interrupted)
 
     def _files(self, project_id: str) -> JobFiles:
         return JobFiles(self.store.folder(project_id))
+
+    def _mesh_files(self, model_id: str) -> JobFiles:
+        return JobFiles(self.meshes.folder(model_id))
+
+    # 3D models & 3D print studio
+
+    def create_mesh_project(
+        self,
+        title: str,
+        *,
+        mode: MeshOutputMode = MeshOutputMode.PRINT_RESIN,
+        model_choice: MeshModelChoice = MeshModelChoice.AUTO,
+        sculpt_hd: bool = False,
+    ) -> LoadedMeshProject:
+        cleaned = _check_title(title)
+        return self.meshes.create(
+            lambda model_id: MeshProject(
+                id=model_id,
+                title=cleaned,
+                mode=mode,
+                model_choice=model_choice,
+                sculpt_hd=sculpt_hd,
+                target_faces=default_target_faces(mode),
+            ),
+            title=cleaned,
+        )
+
+    def edit_mesh_project(
+        self, model_id: str, etag: str, settings: MeshProjectSettings
+    ) -> LoadedMeshProject:
+        return self.meshes.edit(
+            model_id, etag, lambda project: apply_mesh_settings(project, settings)
+        )
+
+    def delete_mesh_project(self, model_id: str) -> None:
+        if self.is_mesh_busy(model_id):
+            raise NotReadyError("A 3D job is running for this model.", hint="Cancel it first.")
+        self.meshes.delete(model_id)
+
+    def set_mesh_view(
+        self, model_id: str, slot: ViewSlot, source: Path | None
+    ) -> LoadedMeshProject:
+        """Attach or remove one reference photo (`front`, `left`, `back`, or `right`)."""
+        folder = self.meshes.folder(model_id)
+        view_input: MeshViewInput | None = None
+        if source is not None:
+            ext = validate_reference_image(source)
+            with source.open("rb") as file:
+                digest = hashlib.file_digest(file, "sha256").hexdigest()
+            relative = f"inputs/{slot.value}-{digest[:16]}{ext}"
+            target = folder / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target)
+            view_input = MeshViewInput(path=relative, sha256=digest)
+
+        previous = self.meshes.load(model_id).project.views.get(slot)
+
+        def change(project: MeshProject) -> None:
+            if view_input is None:
+                project.views.pop(slot, None)
+            else:
+                project.views[slot] = view_input
+
+        loaded = self.meshes.update(model_id, change)
+        if previous is not None and (view_input is None or previous.path != view_input.path):
+            (folder / previous.path).unlink(missing_ok=True)
+        return loaded
+
+    def quote_mesh(self, model_id: str, gpu: Gpu | None = None) -> MeshQuote:
+        loaded = self.meshes.load(model_id)
+        return make_mesh_quote(self.provider, loaded.project, loaded.root, gpu)
+
+    def start_mesh_render(self, model_id: str, approval: Approval) -> Job:
+        loaded = self.meshes.load(model_id)
+        task = build_mesh_task(loaded.project, loaded.root)
+        quote = make_mesh_quote(self.provider, loaded.project, loaded.root, approval.gpu)
+        limits = check_mesh_approval(quote, approval)
+
+        def work(context: JobContext) -> str:
+            with self._compute_lock():
+                self._stop_problem = None
+                runner = MeshRenderRunner(
+                    self.meshes, self.provider, context, poll_seconds=self._poll_seconds
+                )
+                return runner.run(
+                    task,
+                    approval.gpu,
+                    limits,
+                    allow_fallback=approval.allow_fallback,
+                    open_notebook=approval.open_notebook,
+                )
+
+        return self._launch_mesh(model_id, work)
+
+    def prepare_mesh_print(self, model_id: str) -> LoadedMeshProject:
+        """Locally re-scale, base, diagnose and export STL/3MF/GLB (0 CU)."""
+        if self.is_mesh_busy(model_id):
+            raise NotReadyError(
+                "A 3D render is currently running for this model.",
+                hint="Wait for it to finish before preparing print files.",
+            )
+        return prepare_mesh_print_local(self.meshes, model_id)
+
+    def mesh_jobs(self, model_id: str) -> list[Job]:
+        files = self._mesh_files(model_id)
+        return [self._close_if_orphaned(files, job) for job in files.list()]
+
+    def mesh_job(self, model_id: str, job_id: str) -> Job:
+        files = self._mesh_files(model_id)
+        return self._close_if_orphaned(files, files.get(job_id))
+
+    def cancel_mesh_job(self, model_id: str, job_id: str) -> Job:
+        job = self.mesh_job(model_id, job_id)
+        if job.state is JobState.RUNNING:
+            self._mesh_files(model_id).request_cancel(job_id)
+        return job
+
+    def is_mesh_busy(self, model_id: str) -> bool:
+        return any(job.state is JobState.RUNNING for job in self.mesh_jobs(model_id))
+
+    def _launch_mesh(self, model_id: str, work: Callable[[JobContext], str]) -> Job:
+        with self._start_lock:
+            running = next(
+                (job for job in self.mesh_jobs(model_id) if job.state is JobState.RUNNING), None
+            )
+            if running is not None:
+                raise NotReadyError(
+                    "A 3D render job is already running for this model.",
+                    hint="Wait for it to finish or cancel it.",
+                )
+            job = new_job(model_id, JobKind.MESH3D, 1)
+            thread = JobThread(self._mesh_files(model_id), job, work, self._release_assets)
+            self._threads[job.id] = thread
+            thread.start()
+            return job
 
     def _close_if_orphaned(self, files: JobFiles, job: Job) -> Job:
         thread = self._threads.get(job.id)

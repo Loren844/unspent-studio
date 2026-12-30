@@ -4,6 +4,8 @@ const withProject = (path: string, projectId: string) =>
 
 export const routes = {
   home: "/",
+  models3d: "/models3d/",
+  model3d: (modelId: string) => `/models3d/studio/?model=${encodeURIComponent(modelId)}`,
   voices: "/voice/",
   storyboard: (projectId: string, sceneId?: string | null) =>
     withProject("/storyboard/", projectId) + (sceneId ? `&scene=${sceneId}` : ""),

@@ -47,7 +47,12 @@ def test_one_approval_makes_the_whole_video(make_studio: MakeStudio) -> None:
     assert final.state is ProductionState.DONE, final.error
     assert final.units_used > 0
     assert studio.store.load(project_id).project.export.state is AssetState.DONE
-    assert [job.kind for job in reversed(studio.jobs(project_id))] == list(JobKind)
+    assert [job.kind for job in reversed(studio.jobs(project_id))] == [
+        JobKind.VOICE,
+        JobKind.KEYFRAMES,
+        JobKind.VIDEOS,
+        JobKind.ASSEMBLE,
+    ]
     with pytest.raises(NotReadyError, match="already finished"):
         studio.quote_video(project_id)
 

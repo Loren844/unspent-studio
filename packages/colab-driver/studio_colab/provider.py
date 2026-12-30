@@ -24,6 +24,7 @@ from studio_core.compute.base import (
     GpuUnavailableError,
     InsufficientUnitsError,
     MachineState,
+    MeshTask,
     NothingToStopError,
     Progress,
     SessionLimits,
@@ -309,8 +310,13 @@ class ColabProvider:
         gpu = self._require_record().gpu
 
         def send(comfy: Comfy) -> str:
-            keyframe = comfy.upload_image(task.keyframe) if isinstance(task, VideoTask) else None
-            return comfy.submit(build_workflow(task, gpu, keyframe))
+            if isinstance(task, VideoTask):
+                uploaded: str | dict[str, str] | None = comfy.upload_image(task.keyframe)
+            elif isinstance(task, MeshTask):
+                uploaded = {slot: comfy.upload_image(path) for slot, path in task.views}
+            else:
+                uploaded = None
+            return comfy.submit(build_workflow(task, gpu, uploaded))
 
         handle = self._call(send)
         self._tasks[handle] = (task, time.monotonic())

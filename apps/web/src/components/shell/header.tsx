@@ -24,6 +24,7 @@ export function Header({ projectId }: { projectId: string | null }) {
       ]
     : [
         { href: routes.home, label: "Videos" },
+        { href: routes.models3d, label: "3D Models" },
         { href: routes.voices, label: "Voices" },
       ];
 
@@ -53,7 +54,10 @@ export function Header({ projectId }: { projectId: string | null }) {
 }
 
 function TabLink({ href, label }: Tab) {
-  const isCurrent = usePathname() === href.split("?")[0];
+  const pathname = usePathname();
+  const base = href.split("?")[0] ?? href;
+  const isCurrent =
+    base === "/" ? pathname === "/" : pathname === base || pathname.startsWith(base);
   return (
     <Link
       href={href}

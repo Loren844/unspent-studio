@@ -1,29 +1,31 @@
 1:"$Sreact.fragment"
 2:"$Sreact.suspense"
-3:"/_next/static/chunks/1k0tzu8ub0zgx.js"
-4:"/_next/static/chunks/3l3pvnaoksxao.js"
-5:I[17438,["$3","$4"],"StudioProvider"]
-6:I[11211,["$3","$4"],"AppFrame"]
-7:I[26682,["$3","$4"],"default"]
-8:I[93907,["$3","$4"],"default"]
-9:I[84788,["$3","$4"],""]
-d:"/_next/static/chunks/2bg36se2st6dd.js"
-e:I[52408,["$3","$4","$d"],"ProjectGate"]
-f:I[99192,["$3","$4","$d"],"RenderRoom"]
-10:I[84939,["$3","$4"],"OutletBoundary"]
-12:"ViewportBoundary"
-13:I[84939,["$3","$4"],"$12"]
-15:"MetadataBoundary"
-16:I[84939,["$3","$4"],"$15"]
-18:I[17956,["$3","$4"],"default",1]
-:HL["/_next/static/chunks/1fuj_bt_t9gdo.css","style"]
+3:"/_next/static/chunks/41nfj5yl3ombw.js"
+4:"/_next/static/chunks/1w450fcjn5l5c.js"
+5:"/_next/static/chunks/2w5y_ef-j2w8n.js"
+6:"/_next/static/chunks/2qp-0t978oiif.js"
+7:I[17438,["$3","$4","$5","$6"],"StudioProvider"]
+8:I[11211,["$3","$4","$5","$6"],"AppFrame"]
+9:I[26682,["$3","$4","$5","$6"],"default"]
+a:I[93907,["$3","$4","$5","$6"],"default"]
+b:I[84788,["$3","$4","$5","$6"],""]
+f:"/_next/static/chunks/3q2yfw8yzogif.js"
+10:I[52408,["$3","$4","$5","$6","$f"],"ProjectGate"]
+11:I[99192,["$3","$4","$5","$6","$f"],"RenderRoom"]
+12:I[84939,["$3","$4","$5","$6"],"OutletBoundary"]
+14:"ViewportBoundary"
+15:I[84939,["$3","$4","$5","$6"],"$14"]
+17:"MetadataBoundary"
+18:I[84939,["$3","$4","$5","$6"],"$17"]
+1a:I[17956,["$3","$4","$5","$6"],"default",1]
+:HL["/_next/static/chunks/0y3cbz2tjzgia.css","style"]
 :HL["/_next/static/media/archivo_latin_wdth_normal-s.p.1h4hl0m83hjjz.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
-b:X
-c:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$Le",null,{"children":["$","$Lf",null,{}]}],[["$","script","script-0",{"src":"/_next/static/chunks/2bg36se2st6dd.js","async":true,"nonce":"$undefined"}]],["$","$L10",null,{"children":["$","$2",null,{"name":"Next.MetadataOutlet","children":"$@11"}]}]]}],"p":false,"v":null}}]]
-a:[["children",{"s":"render","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L7",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L8",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$b"},"c":"$Qc"}]]
-0:{"P":null,"c":["","render",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1fuj_bt_t9gdo.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/1k0tzu8ub0zgx.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/3l3pvnaoksxao.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","className":"I0v9zq_variable","children":["$","body",null,{"className":"bg-background text-foreground","children":["$","$2",null,{"children":["$","$L5",null,{"children":["$","$L6",null,{"children":["$","$L7",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L8",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"mx-auto grid max-w-md gap-4 px-4 py-24","children":[["$","h1",null,{"className":"text-3xl font-slate","children":"There is nothing at this address"}],["$","p",null,{"className":"text-muted-foreground","children":"The link may be wrong or out of date."}],["$","$L9",null,{"href":"/","children":"See your videos","type":"$undefined","className":"inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-default aria-disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0 bg-primary text-primary-foreground hover:bg-primary/85 h-10 px-4 justify-self-start","ref":null}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]}]}]}]]}],"p":false,"v":null},"c":"$Qa"},"h":{"r":["$","$1","h",{"children":[null,["$","$L13",null,{"children":"$L14"}],["$","$L16",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2",null,{"name":"Next.Metadata","children":"$L17"}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":false,"v":null}},"m":"$undefined","G":["$18",[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1fuj_bt_t9gdo.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"studio"}
-b:C
-14:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#181818"}]]
-19:I[21908,["$3","$4"],"IconMark"]
-11:null
-17:[["$","title","0",{"children":"Render · Unspent Studio"}],["$","meta","1",{"name":"description","content":"Vertical videos from the Colab compute units you already pay for."}],["$","link","2",{"rel":"icon","href":"/icon.svg?icon.1egsz0irj7bt-.svg","sizes":"any","type":"image/svg+xml"}],["$","$L19","3",{}]]
+d:X
+e:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$L10",null,{"children":["$","$L11",null,{}]}],[["$","script","script-0",{"src":"/_next/static/chunks/3q2yfw8yzogif.js","async":true,"nonce":"$undefined"}]],["$","$L12",null,{"children":["$","$2",null,{"name":"Next.MetadataOutlet","children":"$@13"}]}]]}],"p":false,"v":null}}]]
+c:[["children",{"s":"render","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L9",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$La",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$d"},"c":"$Qe"}]]
+0:{"P":null,"c":["","render",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/0y3cbz2tjzgia.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/41nfj5yl3ombw.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/1w450fcjn5l5c.js","async":true,"nonce":"$undefined"}],["$","script","script-2",{"src":"/_next/static/chunks/2w5y_ef-j2w8n.js","async":true,"nonce":"$undefined"}],["$","script","script-3",{"src":"/_next/static/chunks/2qp-0t978oiif.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en","className":"I0v9zq_variable","children":["$","body",null,{"className":"bg-background text-foreground","children":["$","$2",null,{"children":["$","$L7",null,{"children":["$","$L8",null,{"children":["$","$L9",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$La",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"mx-auto grid max-w-md gap-4 px-4 py-24","children":[["$","h1",null,{"className":"text-3xl font-slate","children":"There is nothing at this address"}],["$","p",null,{"className":"text-muted-foreground","children":"The link may be wrong or out of date."}],["$","$Lb",null,{"href":"/","children":"See your videos","type":"$undefined","className":"inline-flex shrink-0 items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:cursor-default aria-disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0 bg-primary text-primary-foreground hover:bg-primary/85 h-10 px-4 justify-self-start","ref":null}]]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]}]}]}]]}],"p":false,"v":null},"c":"$Qc"},"h":{"r":["$","$1","h",{"children":[null,["$","$L15",null,{"children":"$L16"}],["$","$L18",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$2",null,{"name":"Next.Metadata","children":"$L19"}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":false,"v":null}},"m":"$undefined","G":["$1a",[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/0y3cbz2tjzgia.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"studio"}
+d:C
+16:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#181818"}]]
+1b:I[21908,["$3","$4","$5","$6"],"IconMark"]
+13:null
+19:[["$","title","0",{"children":"Render · Unspent Studio"}],["$","meta","1",{"name":"description","content":"Vertical videos from the Colab compute units you already pay for."}],["$","link","2",{"rel":"icon","href":"/icon.svg?icon.1egsz0irj7bt-.svg","sizes":"any","type":"image/svg+xml"}],["$","$L1b","3",{}]]

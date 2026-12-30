@@ -12,7 +12,7 @@ from anyio import sleep, to_thread
 from studio_core.errors import StudioError
 from studio_pipeline.studio import Studio
 
-from studio_api.views import Event, JobEvent, ProjectEvent, VideoEvent
+from studio_api.views import Event, JobEvent, MeshEvent, ProjectEvent, VideoEvent
 
 _POLL_SECONDS = 0.3
 
@@ -21,25 +21,33 @@ type _Stamp = tuple[int, int]
 logger = logging.getLogger(__name__)
 
 
-def _stamps(root: Path) -> dict[Path, _Stamp]:
+def _stamps(projects_root: Path, models3d_root: Path) -> dict[Path, _Stamp]:
     stamps: dict[Path, _Stamp] = {}
-    for pattern in ("*/project.json", "*/jobs/*.json", "*/production/latest.json"):
-        for path in root.glob(pattern):
-            try:
-                stat = path.stat()
-            except FileNotFoundError:
-                continue
-            stamps[path] = (stat.st_mtime_ns, stat.st_ino)
+    targets = [
+        (projects_root, ("*/project.json", "*/jobs/*.json", "*/production/latest.json")),
+        (models3d_root, ("*/model.json", "*/jobs/*.json")),
+    ]
+    for root, patterns in targets:
+        if not root.is_dir():
+            continue
+        for pattern in patterns:
+            for path in root.glob(pattern):
+                try:
+                    stat = path.stat()
+                except FileNotFoundError:
+                    continue
+                stamps[path] = (stat.st_mtime_ns, stat.st_ino)
     return stamps
 
 
 async def watch(studio: Studio) -> AsyncIterator[Event]:
-    """Yield an event for every project, job or production file that changes from now on."""
-    root = studio.settings.projects
-    seen = await to_thread.run_sync(_stamps, root)
+    """Yield an event for every project, 3D model, job or production file that changes."""
+    projects_root = studio.settings.projects
+    models3d_root = studio.settings.models3d
+    seen = await to_thread.run_sync(_stamps, projects_root, models3d_root)
     while True:
         await sleep(_POLL_SECONDS)
-        current = await to_thread.run_sync(_stamps, root)
+        current = await to_thread.run_sync(_stamps, projects_root, models3d_root)
         changed = [path for path, stamp in current.items() if seen.get(path) != stamp]
         seen = current
         for path in changed:
@@ -53,6 +61,11 @@ async def watch(studio: Studio) -> AsyncIterator[Event]:
 
 
 def _describe(studio: Studio, path: Path) -> Event | None:
+    if path.is_relative_to(studio.settings.models3d):
+        if path.parent.name == "jobs":
+            return JobEvent(job=studio.mesh_job(path.parent.parent.name, path.stem))
+        loaded_mesh = studio.meshes.load(path.parent.name)
+        return MeshEvent(model_id=loaded_mesh.project.id, etag=loaded_mesh.etag)
     if path.parent.name == "production":
         project_id = path.parent.parent.name
         video = studio.production(project_id)

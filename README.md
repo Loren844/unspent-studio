@@ -25,6 +25,7 @@ Unspent Studio turns a topic into a 1080x1920 short with a voice-over, original 
 - A cost estimate and a unit limit to approve before any GPU starts
 - Interrupted renders resume where they stopped, and a changed scene is the only one rendered again
 - A web interface, a command line and an MCP server for AI assistants
+- **3D Studio & 3D Printing (Resin MSLA & FDM)**: turn 1–4 photos into PBR `.glb` models or watertight `.stl` / `.3mf` miniatures (with D&D 28/32/50/75 mm scales, beveled round bases, and local 0-CU slicer diagnostics)
 
 ## Quick start
 
@@ -55,6 +56,13 @@ To try it without an account, answer no to the sign-in: the whole studio works w
 3. Record the voice, then render the pictures and approve the ones you want to keep.
 4. Render the clips and export the MP4.
 
+For 3D models and tabletop miniatures, open the **3D Models** tab:
+
+1. Create a model in **Resin (MSLA)**, **FDM (Filament)**, or **Standard PBR** mode.
+2. Upload 1 front photo (single-image) or 2–4 turnaround photos (`front`, `left`, `back`, `right`) for multi-view fusion.
+3. Approve the Colab L4 (1024, recommended) or A100 (1536 HD) quote to generate the mesh.
+4. Inspect it in the interactive Three.js viewer, adjust scale (`28`/`32`/`50`/`75 mm`), D&D round base, Resin/FDM profile, or FDM nozzle (`0.2`/`0.4 mm`) locally at **0 CU**, and download `.stl`, `.3mf`, or `.glb`.
+
 ### With an AI assistant
 
 Open this folder in Claude Code, accept the `unspent-studio` MCP server, and ask:
@@ -69,6 +77,7 @@ For real videos, connect Google with `./start.sh` first. Codex, Cursor, VS Code 
 
 ```bash
 uv run unspent --help
+uv run unspent 3d demo --mode print-resin   # 0-CU simulated D&D miniature + STL/3MF export
 ```
 
 ## Cost
@@ -77,6 +86,8 @@ uv run unspent --help
 |---|---|---|
 | One 30-second short | 1.1 to 1.6 units | 3.0 to 3.6 units |
 | 200 units (Google AI Pro, one month) | 125 to 180 shorts | 55 to 65 shorts |
+| One 3D miniature (Print geometry-only) | ~0.20 to 0.28 units | ~0.75 to 0.90 units |
+| One 3D model (Standard PBR textures) | ~0.28 to 0.36 units | ~0.95 to 1.15 units |
 
 These are estimates based on [speeds measured on real sessions](docs/colab.md#cost), without second takes. Very short videos cost more per second, because each session starts by preparing the GPU.
 
@@ -101,6 +112,8 @@ The connection to Colab is a private SSH tunnel, with no public URL. The studio 
 |---|---|---|
 | Pictures | Qwen-Image 2512, FLUX.2 klein 4B | Colab |
 | Clips | Wan 2.2 I2V 14B, LTX-2.5 | Colab |
+| 3D Generation (1–4 photos) | Pixal3D, Pixal3D Multi-View, TRELLIS.2, Direct3D-V3 1.1 (Sculpt HD) | Colab |
+| 3D Print Prep (Resin / FDM) | Watertight repair, D&D scaling & bases, STL / 3MF export | Your computer |
 | Voice | Kokoro | Your computer |
 | Voice cloning | Qwen3-TTS | Your computer |
 

@@ -28,6 +28,10 @@ class Settings:
     def voices(self) -> Path:
         return self.home / "voices"
 
+    @property
+    def models3d(self) -> Path:
+        return self.home / "models3d"
+
     @classmethod
     def from_environment(cls) -> "Settings":
         home = os.environ.get("UNSPENT_HOME")

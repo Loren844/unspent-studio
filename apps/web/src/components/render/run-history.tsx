@@ -10,6 +10,7 @@ const KINDS: Record<JobKind, string> = {
   keyframes: "Keyframes",
   videos: "Clips",
   assemble: "Assembly",
+  mesh3d: "3D model",
 };
 
 const STATES: Record<JobState, string> = {

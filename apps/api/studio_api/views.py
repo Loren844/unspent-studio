@@ -7,7 +7,26 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 from studio_core.compute.base import Account, Estimate, Gpu
-from studio_core.models import IMAGE_MODELS, VIDEO_MODELS, ImageModel, VideoModel
+from studio_core.mesh_schema import (
+    MeshProject,
+    MeshProjectSettings,
+    mesh_needs_render,
+)
+from studio_core.mesh_store import LoadedMeshProject
+from studio_core.models import (
+    IMAGE_MODELS,
+    MESH_MODELS,
+    PRINT_BASE_DIAMETERS_MM,
+    PRINT_SCALE_HEIGHTS_MM,
+    VIDEO_MODELS,
+    ImageModel,
+    MeshModel,
+    MeshModelChoice,
+    MeshOutputMode,
+    PrintBasePreset,
+    PrintScalePreset,
+    VideoModel,
+)
 from studio_core.presets import PRESETS
 from studio_core.schema import (
     CaptionStyle,
@@ -24,6 +43,7 @@ from studio_core.store import LoadedProject
 from studio_core.timing import MAX_STRETCH, is_too_long, longest_scene_seconds, scene_seconds
 from studio_pipeline.capacity import Capacity
 from studio_pipeline.jobs import Job
+from studio_pipeline.mesh_pipeline import MeshQuote
 from studio_pipeline.production import Production
 from studio_pipeline.quotes import DEFAULT_MAX_MINUTES, Quote, RenderKind
 from studio_voice.catalog import VOICES
@@ -184,11 +204,52 @@ class VideoModelView(BaseModel):
     max_scene_seconds: float
 
 
+class MeshModelView(BaseModel):
+    id: MeshModel
+    label: str
+    license: str
+    summary: str
+    multiview: bool
+    textured: bool
+    sculpt_hd: bool
+
+
+class PrintScaleView(BaseModel):
+    id: PrintScalePreset
+    label: str
+    height_mm: float | None
+
+
+class PrintBaseView(BaseModel):
+    id: PrintBasePreset
+    label: str
+    diameter_mm: float | None
+
+
+_PRINT_SCALE_LABELS: dict[PrintScalePreset, str] = {
+    PrintScalePreset.MINI_28: "28 mm (Classic Tabletop)",
+    PrintScalePreset.HERO_32: "32 mm (Heroic D&D)",
+    PrintScalePreset.LARGE_50: "50 mm (Large Creature)",
+    PrintScalePreset.HUGE_75: "75 mm (Display / Boss)",
+    PrintScalePreset.CUSTOM: "Custom Height",
+}
+
+_PRINT_BASE_LABELS: dict[PrintBasePreset, str] = {
+    PrintBasePreset.NONE: "No Base",
+    PrintBasePreset.BASE_25: "25 mm Round (Medium D&D)",
+    PrintBasePreset.BASE_50: "50 mm Round (Large D&D)",
+    PrintBasePreset.BASE_75: "75 mm Round (Huge / Display)",
+}
+
+
 class Catalogue(BaseModel):
     presets: list[PresetView]
     voices: list[VoiceView]
     image_models: list[ImageModelView]
     video_models: list[VideoModelView]
+    mesh_models: list[MeshModelView]
+    print_scales: list[PrintScaleView]
+    print_bases: list[PrintBaseView]
     consent_statement: str
 
     @classmethod
@@ -232,8 +293,112 @@ class Catalogue(BaseModel):
                 )
                 for model_id, spec in VIDEO_MODELS.items()
             ],
+            mesh_models=[
+                MeshModelView(
+                    id=mesh_id,
+                    label=spec.label,
+                    license=spec.license,
+                    summary=spec.summary,
+                    multiview=spec.multiview,
+                    textured=spec.textured,
+                    sculpt_hd=spec.sculpt_hd,
+                )
+                for mesh_id, spec in MESH_MODELS.items()
+            ],
+            print_scales=[
+                PrintScaleView(
+                    id=preset,
+                    label=_PRINT_SCALE_LABELS[preset],
+                    height_mm=PRINT_SCALE_HEIGHTS_MM.get(preset),
+                )
+                for preset in PrintScalePreset
+            ],
+            print_bases=[
+                PrintBaseView(
+                    id=preset,
+                    label=_PRINT_BASE_LABELS[preset],
+                    diameter_mm=PRINT_BASE_DIAMETERS_MM.get(preset),
+                )
+                for preset in PrintBasePreset
+            ],
             consent_statement=CONSENT_STATEMENT,
         )
+
+
+class MeshProjectView(BaseModel):
+    model: MeshProject
+    etag: str
+    resolved_model: MeshModel
+    needs_render: bool
+    warnings: list[str]
+
+    @classmethod
+    def of(cls, loaded: LoadedMeshProject) -> "MeshProjectView":
+        return cls(
+            model=loaded.project,
+            etag=loaded.etag,
+            resolved_model=loaded.project.resolved_model,
+            needs_render=mesh_needs_render(loaded.project),
+            warnings=loaded.warnings,
+        )
+
+
+class MeshProjectSummary(BaseModel):
+    id: str
+    title: str
+    mode: MeshOutputMode
+    resolved_model: MeshModel
+    view_count: int
+    mesh_done: bool
+    print_ready: bool
+    updated_at: datetime
+    cover: str | None
+
+
+class NewMeshProject(BaseModel):
+    title: Title
+    mode: MeshOutputMode = MeshOutputMode.PRINT_RESIN
+    model_choice: MeshModelChoice = MeshModelChoice.AUTO
+    sculpt_hd: bool = False
+
+
+class MeshProjectEdit(BaseModel):
+    etag: str
+    settings: MeshProjectSettings
+
+
+class MeshQuoteRequest(BaseModel):
+    gpu: Gpu | None = None
+
+
+class MeshQuoteView(BaseModel):
+    id: str
+    gpu: Gpu
+    model: MeshModel
+    mode: MeshOutputMode
+    view_count: int
+    estimate: Estimate
+    suggested_max_units: float
+
+    @classmethod
+    def of(cls, quote: MeshQuote) -> "MeshQuoteView":
+        return cls(
+            id=quote.id,
+            gpu=quote.gpu,
+            model=quote.model,
+            mode=quote.mode,
+            view_count=quote.view_count,
+            estimate=quote.estimate,
+            suggested_max_units=quote.suggested_max_units,
+        )
+
+
+class MeshRenderRequest(BaseModel):
+    quote_id: str
+    gpu: Gpu
+    max_units: Annotated[float, Field(gt=0)]
+    max_minutes: Annotated[float, Field(gt=0, le=720)] = DEFAULT_MAX_MINUTES
+    allow_fallback: bool = True
 
 
 class VoicePreview(BaseModel):
@@ -261,6 +426,12 @@ class ProjectEvent(BaseModel):
     etag: str
 
 
+class MeshEvent(BaseModel):
+    type: Literal["mesh3d"] = "mesh3d"
+    model_id: str
+    etag: str
+
+
 class JobEvent(BaseModel):
     type: Literal["job"] = "job"
     job: Job
@@ -272,4 +443,4 @@ class VideoEvent(BaseModel):
     video: Production
 
 
-type Event = ProjectEvent | JobEvent | VideoEvent
+type Event = ProjectEvent | MeshEvent | JobEvent | VideoEvent

@@ -63,5 +63,203 @@
         "latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors": 995778752
       }
     }
+  ],
+  "pixal3d": [
+    {
+      "repo": "Comfy-Org/Pixal3D",
+      "revision": "18e1dedea2294d98e81a74897e6e760fb268ac07",
+      "files": {
+        "clip_vision/dino_v3_L_naf_fp32.safetensors": 1215214176,
+        "diffusion_models/pixal3d_int8_convrot.safetensors": 5584555824,
+        "vae/trellis_2_shape_vae_bf16.safetensors": 1095844024,
+        "vae/trellis_2_texture_vae_bf16.safetensors": 948461364
+      }
+    },
+    {
+      "repo": "Comfy-Org/BiRefNet",
+      "revision": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+      "files": {
+        "background_removal/birefnet.safetensors": 444473596
+      }
+    },
+    {
+      "repo": "Comfy-Org/MoGe",
+      "revision": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+      "files": {
+        "geometry_estimation/moge_2_vitl_normal_fp16.safetensors": 661859924
+      }
+    }
+  ],
+  "pixal3d-multiview": [
+    {
+      "repo": "Comfy-Org/Pixal3D",
+      "revision": "18e1dedea2294d98e81a74897e6e760fb268ac07",
+      "files": {
+        "clip_vision/dino_v3_L_naf_fp32.safetensors": 1215214176,
+        "diffusion_models/pixal3d_multiview_int8_convrot.safetensors": 5584555824,
+        "vae/trellis_2_shape_vae_bf16.safetensors": 1095844024,
+        "vae/trellis_2_texture_vae_bf16.safetensors": 948461364
+      }
+    },
+    {
+      "repo": "Comfy-Org/BiRefNet",
+      "revision": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+      "files": {
+        "background_removal/birefnet.safetensors": 444473596
+      }
+    }
+  ],
+  "trellis2": [
+    {
+      "repo": "Comfy-Org/TRELLIS.2",
+      "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+      "files": {
+        "diffusion_models/trellis_2_int8_convrot.safetensors": 5253048192
+      }
+    },
+    {
+      "repo": "Comfy-Org/Pixal3D",
+      "revision": "18e1dedea2294d98e81a74897e6e760fb268ac07",
+      "files": {
+        "clip_vision/dino_v3_L_naf_fp32.safetensors": 1215214176,
+        "vae/trellis_2_shape_vae_bf16.safetensors": 1095844024,
+        "vae/trellis_2_texture_vae_bf16.safetensors": 948461364
+      }
+    },
+    {
+      "repo": "Comfy-Org/BiRefNet",
+      "revision": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+      "files": {
+        "background_removal/birefnet.safetensors": 444473596
+      }
+    }
+  ],
+  "pixal3d-print": [
+    {
+      "repo": "Comfy-Org/Pixal3D",
+      "revision": "18e1dedea2294d98e81a74897e6e760fb268ac07",
+      "files": {
+        "clip_vision/dino_v3_L_naf_fp32.safetensors": 1215214176,
+        "diffusion_models/pixal3d_int8_convrot.safetensors": 5584555824,
+        "vae/trellis_2_shape_vae_bf16.safetensors": 1095844024
+      }
+    },
+    {
+      "repo": "Comfy-Org/BiRefNet",
+      "revision": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+      "files": {
+        "background_removal/birefnet.safetensors": 444473596
+      }
+    },
+    {
+      "repo": "Comfy-Org/MoGe",
+      "revision": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+      "files": {
+        "geometry_estimation/moge_2_vitl_normal_fp16.safetensors": 661859924
+      }
+    }
+  ],
+  "pixal3d-multiview-print": [
+    {
+      "repo": "Comfy-Org/Pixal3D",
+      "revision": "18e1dedea2294d98e81a74897e6e760fb268ac07",
+      "files": {
+        "clip_vision/dino_v3_L_naf_fp32.safetensors": 1215214176,
+        "diffusion_models/pixal3d_multiview_int8_convrot.safetensors": 5584555824,
+        "vae/trellis_2_shape_vae_bf16.safetensors": 1095844024
+      }
+    },
+    {
+      "repo": "Comfy-Org/BiRefNet",
+      "revision": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+      "files": {
+        "background_removal/birefnet.safetensors": 444473596
+      }
+    }
+  ],
+  "trellis2-print": [
+    {
+      "repo": "Comfy-Org/TRELLIS.2",
+      "revision": "430a9d09b2416687018c8fe8edced2ad4858a439",
+      "files": {
+        "diffusion_models/trellis_2_int8_convrot.safetensors": 5253048192
+      }
+    },
+    {
+      "repo": "Comfy-Org/Pixal3D",
+      "revision": "18e1dedea2294d98e81a74897e6e760fb268ac07",
+      "files": {
+        "clip_vision/dino_v3_L_naf_fp32.safetensors": 1215214176,
+        "vae/trellis_2_shape_vae_bf16.safetensors": 1095844024
+      }
+    },
+    {
+      "repo": "Comfy-Org/BiRefNet",
+      "revision": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+      "files": {
+        "background_removal/birefnet.safetensors": 444473596
+      }
+    }
+  ],
+  "pixal3d-sculpt": [
+    {
+      "repo": "Comfy-Org/Pixal3D",
+      "revision": "18e1dedea2294d98e81a74897e6e760fb268ac07",
+      "files": {
+        "clip_vision/dino_v3_L_naf_fp32.safetensors": 1215214176,
+        "diffusion_models/pixal3d_int8_convrot.safetensors": 5584555824,
+        "vae/trellis_2_shape_vae_bf16.safetensors": 1095844024
+      }
+    },
+    {
+      "repo": "Comfy-Org/BiRefNet",
+      "revision": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+      "files": {
+        "background_removal/birefnet.safetensors": 444473596
+      }
+    },
+    {
+      "repo": "Comfy-Org/MoGe",
+      "revision": "1484985258ba7ef45c314144fcf0e90924ffbf44",
+      "files": {
+        "geometry_estimation/moge_2_vitl_normal_fp16.safetensors": 661859924
+      }
+    },
+    {
+      "repo": "Comfy-Org/Direct3D-V3",
+      "revision": "b50da7ca022f19be7bd6897941ec52e333deebc9",
+      "files": {
+        "clip_vision/dino_v3_vit_h_bf16.safetensors": 1681247696,
+        "diffusion_models/direct3d_v3_1.1_512_int8_convrot.safetensors": 1581910690,
+        "diffusion_models/direct3d_v3_1.1_1024_int8_convrot.safetensors": 1581910690
+      }
+    }
+  ],
+  "pixal3d-multiview-sculpt": [
+    {
+      "repo": "Comfy-Org/Pixal3D",
+      "revision": "18e1dedea2294d98e81a74897e6e760fb268ac07",
+      "files": {
+        "clip_vision/dino_v3_L_naf_fp32.safetensors": 1215214176,
+        "diffusion_models/pixal3d_multiview_int8_convrot.safetensors": 5584555824,
+        "vae/trellis_2_shape_vae_bf16.safetensors": 1095844024
+      }
+    },
+    {
+      "repo": "Comfy-Org/BiRefNet",
+      "revision": "884af709e9b795d89dafbf97f29c8d6a2386f5c6",
+      "files": {
+        "background_removal/birefnet.safetensors": 444473596
+      }
+    },
+    {
+      "repo": "Comfy-Org/Direct3D-V3",
+      "revision": "b50da7ca022f19be7bd6897941ec52e333deebc9",
+      "files": {
+        "clip_vision/dino_v3_vit_h_bf16.safetensors": 1681247696,
+        "diffusion_models/direct3d_v3_1.1_512_int8_convrot.safetensors": 1581910690,
+        "diffusion_models/direct3d_v3_1.1_1024_int8_convrot.safetensors": 1581910690
+      }
+    }
   ]
 }

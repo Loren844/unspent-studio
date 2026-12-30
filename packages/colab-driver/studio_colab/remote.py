@@ -23,8 +23,15 @@ class Comfy:
         self._http = httpx.Client(base_url=base_url, timeout=30)
 
     def upload_image(self, path: Path) -> str:
+        media_types = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
+            ".png": "image/png",
+        }
+        mime = media_types.get(path.suffix.lower(), "application/octet-stream")
         with path.open("rb") as file:
-            files = {"image": (path.name, file, "image/png")}
+            files = {"image": (path.name, file, mime)}
             response = self._http.post("/upload/image", files=files, data={"overwrite": "true"})
         response.raise_for_status()
         name: str = response.json()["name"]
@@ -58,8 +65,11 @@ class Comfy:
     def download(self, handle: str, destination: Path) -> None:
         response = self._http.get(f"/api/jobs/{handle}")
         response.raise_for_status()
-        output = response.json()["preview_output"]
-        query = {key: output[key] for key in ("filename", "subfolder", "type")}
+        job = response.json()
+        output = job.get("preview_output") or _find_saved_output(job)
+        if not output:
+            raise ComputeError("ComfyUI finished the task without saving an output file.")
+        query = {key: output[key] for key in ("filename", "subfolder", "type") if key in output}
         with self._http.stream("GET", "/view", params=query) as stream:
             stream.raise_for_status()
             with destination.open("wb") as file:
@@ -97,3 +107,20 @@ class Watchdog:
 
     def close(self) -> None:
         self._http.close()
+
+
+def _find_saved_output(job: dict[str, object]) -> dict[str, str] | None:
+    """Fallback lookup if a ComfyUI job omits preview_output (e.g. custom 3D outputs)."""
+    outputs = job.get("outputs")
+    if not isinstance(outputs, dict):
+        return None
+    for node_out in outputs.values():
+        if not isinstance(node_out, dict):
+            continue
+        for entries in node_out.values():
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                if isinstance(entry, dict) and isinstance(entry.get("filename"), str):
+                    return {str(k): str(v) for k, v in entry.items()}
+    return None

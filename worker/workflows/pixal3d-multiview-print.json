@@ -1,0 +1,666 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "pixal3d_multiview_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Diffusion model"
+    }
+  },
+  "2": {
+    "class_type": "CLIPVisionLoader",
+    "inputs": {
+      "clip_name": "dino_v3_L_naf_fp32.safetensors"
+    },
+    "_meta": {
+      "title": "Vision encoder"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "trellis_2_shape_vae_bf16.safetensors"
+    },
+    "_meta": {
+      "title": "Shape VAE"
+    }
+  },
+  "4": {
+    "class_type": "LoadBackgroundRemovalModel",
+    "inputs": {
+      "bg_removal_name": "birefnet.safetensors"
+    },
+    "_meta": {
+      "title": "Background model"
+    }
+  },
+  "5": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "front.png"
+    },
+    "_meta": {
+      "title": "Front view"
+    }
+  },
+  "6": {
+    "class_type": "RemoveBackground",
+    "inputs": {
+      "bg_removal_model": [
+        "4",
+        0
+      ],
+      "image": [
+        "5",
+        0
+      ],
+      "resolution": 1024
+    },
+    "_meta": {
+      "title": "Mask front"
+    }
+  },
+  "7": {
+    "class_type": "ComfySwitchNode",
+    "inputs": {
+      "switch": true,
+      "on_false": [
+        "5",
+        1
+      ],
+      "on_true": [
+        "6",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Remove background front"
+    }
+  },
+  "8": {
+    "class_type": "ImageCropToMask",
+    "inputs": {
+      "images": [
+        "5",
+        0
+      ],
+      "masks": [
+        "7",
+        0
+      ],
+      "width": 1024,
+      "height": 1024,
+      "pad_factor": 1.1,
+      "grow_mask": 0,
+      "background": "#000000"
+    },
+    "_meta": {
+      "title": "Crop front"
+    }
+  },
+  "9": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "left.png"
+    },
+    "_meta": {
+      "title": "Left view"
+    }
+  },
+  "10": {
+    "class_type": "RemoveBackground",
+    "inputs": {
+      "bg_removal_model": [
+        "4",
+        0
+      ],
+      "image": [
+        "9",
+        0
+      ],
+      "resolution": 1024
+    },
+    "_meta": {
+      "title": "Mask left"
+    }
+  },
+  "11": {
+    "class_type": "ComfySwitchNode",
+    "inputs": {
+      "switch": true,
+      "on_false": [
+        "9",
+        1
+      ],
+      "on_true": [
+        "10",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Remove background left"
+    }
+  },
+  "12": {
+    "class_type": "ImageCropToMask",
+    "inputs": {
+      "images": [
+        "9",
+        0
+      ],
+      "masks": [
+        "11",
+        0
+      ],
+      "width": 1024,
+      "height": 1024,
+      "pad_factor": 1.1,
+      "grow_mask": 0,
+      "background": "#000000"
+    },
+    "_meta": {
+      "title": "Crop left"
+    }
+  },
+  "13": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "back.png"
+    },
+    "_meta": {
+      "title": "Back view"
+    }
+  },
+  "14": {
+    "class_type": "RemoveBackground",
+    "inputs": {
+      "bg_removal_model": [
+        "4",
+        0
+      ],
+      "image": [
+        "13",
+        0
+      ],
+      "resolution": 1024
+    },
+    "_meta": {
+      "title": "Mask back"
+    }
+  },
+  "15": {
+    "class_type": "ComfySwitchNode",
+    "inputs": {
+      "switch": true,
+      "on_false": [
+        "13",
+        1
+      ],
+      "on_true": [
+        "14",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Remove background back"
+    }
+  },
+  "16": {
+    "class_type": "ImageCropToMask",
+    "inputs": {
+      "images": [
+        "13",
+        0
+      ],
+      "masks": [
+        "15",
+        0
+      ],
+      "width": 1024,
+      "height": 1024,
+      "pad_factor": 1.1,
+      "grow_mask": 0,
+      "background": "#000000"
+    },
+    "_meta": {
+      "title": "Crop back"
+    }
+  },
+  "17": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "right.png"
+    },
+    "_meta": {
+      "title": "Right view"
+    }
+  },
+  "18": {
+    "class_type": "RemoveBackground",
+    "inputs": {
+      "bg_removal_model": [
+        "4",
+        0
+      ],
+      "image": [
+        "17",
+        0
+      ],
+      "resolution": 1024
+    },
+    "_meta": {
+      "title": "Mask right"
+    }
+  },
+  "19": {
+    "class_type": "ComfySwitchNode",
+    "inputs": {
+      "switch": true,
+      "on_false": [
+        "17",
+        1
+      ],
+      "on_true": [
+        "18",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Remove background right"
+    }
+  },
+  "20": {
+    "class_type": "ImageCropToMask",
+    "inputs": {
+      "images": [
+        "17",
+        0
+      ],
+      "masks": [
+        "19",
+        0
+      ],
+      "width": 1024,
+      "height": 1024,
+      "pad_factor": 1.1,
+      "grow_mask": 0,
+      "background": "#000000"
+    },
+    "_meta": {
+      "title": "Crop right"
+    }
+  },
+  "21": {
+    "class_type": "Pixal3DMultiViewConditioning",
+    "inputs": {
+      "clip_vision_model": [
+        "2",
+        0
+      ],
+      "fov": 20.0,
+      "front": [
+        "8",
+        0
+      ],
+      "left": [
+        "12",
+        0
+      ],
+      "back": [
+        "16",
+        0
+      ],
+      "right": [
+        "20",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Conditioning"
+    }
+  },
+  "22": {
+    "class_type": "CFGOverride",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "cfg": 1.0,
+      "start_percent": 0.667,
+      "end_percent": 1.0
+    },
+    "_meta": {
+      "title": "Structure CFG override"
+    }
+  },
+  "23": {
+    "class_type": "RescaleCFG",
+    "inputs": {
+      "model": [
+        "22",
+        0
+      ],
+      "multiplier": 0.7
+    },
+    "_meta": {
+      "title": "Structure rescale CFG"
+    }
+  },
+  "24": {
+    "class_type": "ModelSamplingSD3",
+    "inputs": {
+      "model": [
+        "23",
+        0
+      ],
+      "shift": 5.0
+    },
+    "_meta": {
+      "title": "Structure shift"
+    }
+  },
+  "25": {
+    "class_type": "EmptyTrellis2LatentStructure",
+    "inputs": {
+      "batch_size": 1
+    },
+    "_meta": {
+      "title": "Empty structure"
+    }
+  },
+  "26": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "24",
+        0
+      ],
+      "positive": [
+        "21",
+        0
+      ],
+      "negative": [
+        "21",
+        1
+      ],
+      "latent_image": [
+        "25",
+        0
+      ],
+      "seed": 42,
+      "steps": 12,
+      "cfg": 7.5,
+      "sampler_name": "euler",
+      "scheduler": "normal",
+      "denoise": 1.0
+    },
+    "_meta": {
+      "title": "Structure sample"
+    }
+  },
+  "27": {
+    "class_type": "VaeDecodeStructureTrellis2",
+    "inputs": {
+      "samples": [
+        "26",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "resolution": "32"
+    },
+    "_meta": {
+      "title": "Decode structure"
+    }
+  },
+  "28": {
+    "class_type": "CFGOverride",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "cfg": 1.0,
+      "start_percent": 0.769,
+      "end_percent": 1.0
+    },
+    "_meta": {
+      "title": "Shape CFG override"
+    }
+  },
+  "29": {
+    "class_type": "RescaleCFG",
+    "inputs": {
+      "model": [
+        "28",
+        0
+      ],
+      "multiplier": 0.5
+    },
+    "_meta": {
+      "title": "Shape rescale CFG"
+    }
+  },
+  "30": {
+    "class_type": "Trellis2ShapeStage",
+    "inputs": {
+      "positive": [
+        "21",
+        0
+      ],
+      "negative": [
+        "21",
+        1
+      ],
+      "voxel": [
+        "27",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Shape stage"
+    }
+  },
+  "31": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "29",
+        0
+      ],
+      "positive": [
+        "30",
+        0
+      ],
+      "negative": [
+        "30",
+        1
+      ],
+      "latent_image": [
+        "30",
+        2
+      ],
+      "seed": 43,
+      "steps": 20,
+      "cfg": 7.5,
+      "sampler_name": "euler",
+      "scheduler": "normal",
+      "denoise": 1.0
+    },
+    "_meta": {
+      "title": "Shape sample"
+    }
+  },
+  "32": {
+    "class_type": "Trellis2UpsampleStage",
+    "inputs": {
+      "positive": [
+        "30",
+        0
+      ],
+      "negative": [
+        "30",
+        1
+      ],
+      "shape_latent": [
+        "31",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "target_resolution": 1024
+    },
+    "_meta": {
+      "title": "Shape upsample"
+    }
+  },
+  "33": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "29",
+        0
+      ],
+      "positive": [
+        "32",
+        0
+      ],
+      "negative": [
+        "32",
+        1
+      ],
+      "latent_image": [
+        "32",
+        2
+      ],
+      "seed": 44,
+      "steps": 12,
+      "cfg": 7.5,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0
+    },
+    "_meta": {
+      "title": "Shape upsample sample"
+    }
+  },
+  "34": {
+    "class_type": "VaeDecodeShapeTrellis",
+    "inputs": {
+      "samples": [
+        "33",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Decode shape"
+    }
+  },
+  "35": {
+    "class_type": "RemeshMesh",
+    "inputs": {
+      "mesh": [
+        "34",
+        0
+      ],
+      "resolution": 640,
+      "sign_mode": {
+        "sign_mode": "solid",
+        "fill": 20.0,
+        "qef": false
+      },
+      "band": 1.0,
+      "project_back": 0.0,
+      "fix_poles": false,
+      "smooth_iters": 1,
+      "drop_small_components": 0.005,
+      "precluster_max_verts": 20000000
+    },
+    "_meta": {
+      "title": "Remesh"
+    }
+  },
+  "36": {
+    "class_type": "FillHoles",
+    "inputs": {
+      "mesh": [
+        "35",
+        0
+      ],
+      "max_perimeter": 0.03,
+      "weld_epsilon_rel": 1e-05,
+      "max_vertices": 16,
+      "fill_chains": false
+    },
+    "_meta": {
+      "title": "Fill holes"
+    }
+  },
+  "37": {
+    "class_type": "WeldVertices",
+    "inputs": {
+      "mesh": [
+        "36",
+        0
+      ],
+      "epsilon_rel": 1e-05,
+      "epsilon_abs": 0.0
+    },
+    "_meta": {
+      "title": "Weld vertices"
+    }
+  },
+  "38": {
+    "class_type": "DecimateMesh",
+    "inputs": {
+      "mesh": [
+        "37",
+        0
+      ],
+      "target_face_count": 350000,
+      "placement_mode": {
+        "placement_mode": "midpoint"
+      }
+    },
+    "_meta": {
+      "title": "Decimate"
+    }
+  },
+  "39": {
+    "class_type": "MeshSmoothNormals",
+    "inputs": {
+      "mesh": [
+        "38",
+        0
+      ],
+      "crease_angle": 180.0
+    },
+    "_meta": {
+      "title": "Final normals"
+    }
+  },
+  "40": {
+    "class_type": "SaveGLB",
+    "inputs": {
+      "mesh": [
+        "39",
+        0
+      ],
+      "filename_prefix": "studio/mesh"
+    },
+    "_meta": {
+      "title": "Output"
+    }
+  }
+}

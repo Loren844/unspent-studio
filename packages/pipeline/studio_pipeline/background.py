@@ -19,6 +19,7 @@ class Work(StrEnum):
     RENDER = "render"
     ASSEMBLE = "assemble"
     VIDEO = "video"
+    MESH3D = "mesh3d"
 
 
 class Request(BaseModel):
@@ -51,6 +52,8 @@ def begin(studio: Studio, request: Request) -> Job | None:
     if request.work is Work.VIDEO:
         studio.start_video(request.project_id, request.approval)
         return None
+    if request.work is Work.MESH3D:
+        return studio.start_mesh_render(request.project_id, request.approval)
     if request.kind is None:
         raise NotReadyError("Choose between keyframes and videos.")
     return studio.start_render(request.project_id, request.kind, request.approval)

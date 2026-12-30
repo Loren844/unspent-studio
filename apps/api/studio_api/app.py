@@ -18,6 +18,8 @@ from studio_core.errors import (
     NotReadyError,
     StudioError,
 )
+from studio_core.mesh_schema import MeshProject
+from studio_core.models import ViewSlot
 from studio_core.schema import AssetState, Language, Project, Review
 from studio_pipeline.jobs import Job
 from studio_pipeline.production import Production
@@ -32,6 +34,13 @@ from studio_api.views import (
     ClonedVoiceView,
     ComputeView,
     ErrorView,
+    MeshProjectEdit,
+    MeshProjectSummary,
+    MeshProjectView,
+    MeshQuoteRequest,
+    MeshQuoteView,
+    MeshRenderRequest,
+    NewMeshProject,
     NewProject,
     ProjectEdit,
     ProjectSummary,
@@ -45,6 +54,7 @@ from studio_api.views import (
 
 WEB_BUILD = Path(__file__).resolve().parents[2] / "web" / "out"
 _MEDIA_FOLDERS = ("assets", "exports", "music")
+_MESH_MEDIA_FOLDERS = ("inputs", "outputs")
 _MEDIA_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -63,6 +73,9 @@ _MEDIA_TYPES = {
     ".opus": "audio/ogg",
     ".aif": "audio/aiff",
     ".aiff": "audio/aiff",
+    ".glb": "model/gltf-binary",
+    ".stl": "model/stl",
+    ".3mf": "model/3mf",
 }
 """Any other file is only offered as a download. A project received from someone else could hold a
 page or an SVG, and a browser would run its scripts with full access to the studio."""
@@ -85,6 +98,7 @@ def create_app(studio: Studio, web_build: Path = WEB_BUILD) -> FastAPI:
     app.add_exception_handler(StudioError, _error_response)
     app.include_router(_projects(studio), prefix="/api")
     app.include_router(_jobs(studio), prefix="/api")
+    app.include_router(_models3d(studio), prefix="/api")
     app.include_router(_voices(studio), prefix="/api")
     app.include_router(_system(studio), prefix="/api")
     if web_build.is_dir():
@@ -227,6 +241,111 @@ def _jobs(studio: Studio) -> APIRouter:
     @router.post("/assemble", status_code=202)
     def assemble(project_id: str) -> Job:
         return studio.start_assembly(project_id)
+
+    return router
+
+
+def _mesh_summary(project: MeshProject) -> MeshProjectSummary:
+    done = AssetState.DONE
+    front = project.views.get(ViewSlot.FRONT)
+    first_view = front or next(iter(project.views.values()), None)
+    return MeshProjectSummary(
+        id=project.id,
+        title=project.title,
+        mode=project.mode,
+        resolved_model=project.resolved_model,
+        view_count=len(project.views),
+        mesh_done=project.mesh.state is done,
+        print_ready=project.print_export.state is done,
+        updated_at=project.updated_at,
+        cover=first_view.path if first_view else None,
+    )
+
+
+def _models3d(studio: Studio) -> APIRouter:
+    router = APIRouter(prefix="/models3d", tags=["models3d"])
+
+    @router.get("")
+    def list_models() -> list[MeshProjectSummary]:
+        models = [studio.meshes.load(model_id).project for model_id in studio.meshes.ids()]
+        return [_mesh_summary(m) for m in sorted(models, key=lambda m: m.updated_at, reverse=True)]
+
+    @router.post("", status_code=201)
+    def create_model(body: NewMeshProject) -> MeshProjectView:
+        return MeshProjectView.of(
+            studio.create_mesh_project(
+                body.title,
+                mode=body.mode,
+                model_choice=body.model_choice,
+                sculpt_hd=body.sculpt_hd,
+            )
+        )
+
+    @router.get("/{model_id}")
+    def get_model(model_id: str) -> MeshProjectView:
+        return MeshProjectView.of(studio.meshes.load(model_id))
+
+    @router.patch("/{model_id}")
+    def edit_model(model_id: str, body: MeshProjectEdit) -> MeshProjectView:
+        return MeshProjectView.of(studio.edit_mesh_project(model_id, body.etag, body.settings))
+
+    @router.delete("/{model_id}", status_code=204)
+    def delete_model(model_id: str) -> None:
+        studio.delete_mesh_project(model_id)
+
+    @router.put("/{model_id}/views/{slot}")
+    def upload_view(model_id: str, slot: ViewSlot, file: UploadFile) -> MeshProjectView:
+        with tempfile.TemporaryDirectory(prefix="studio-") as work:
+            loaded = studio.set_mesh_view(model_id, slot, _receive(file, Path(work)))
+        return MeshProjectView.of(loaded)
+
+    @router.delete("/{model_id}/views/{slot}")
+    def remove_view(model_id: str, slot: ViewSlot) -> MeshProjectView:
+        return MeshProjectView.of(studio.set_mesh_view(model_id, slot, None))
+
+    @router.post("/{model_id}/quote")
+    def quote_model(model_id: str, body: MeshQuoteRequest) -> MeshQuoteView:
+        return MeshQuoteView.of(studio.quote_mesh(model_id, body.gpu))
+
+    @router.post("/{model_id}/render", status_code=202)
+    def render_model(model_id: str, body: MeshRenderRequest) -> Job:
+        approval = Approval(
+            quote_id=body.quote_id,
+            gpu=body.gpu,
+            max_units=body.max_units,
+            max_minutes=body.max_minutes,
+            allow_fallback=body.allow_fallback,
+        )
+        return studio.start_mesh_render(model_id, approval)
+
+    @router.post("/{model_id}/print-prep")
+    def prepare_print(model_id: str) -> MeshProjectView:
+        """Prepare or re-export STL/3MF/GLB and Resin/FDM diagnostics locally (0 CU)."""
+        return MeshProjectView.of(studio.prepare_mesh_print(model_id))
+
+    @router.get("/{model_id}/jobs")
+    def list_model_jobs(model_id: str) -> list[Job]:
+        return studio.mesh_jobs(model_id)
+
+    @router.post("/{model_id}/jobs/{job_id}/cancel", status_code=202)
+    def cancel_model_job(model_id: str, job_id: str) -> Job:
+        return studio.cancel_mesh_job(model_id, job_id)
+
+    @router.get("/{model_id}/files/{path:path}")
+    def get_model_file(model_id: str, path: str) -> FileResponse:
+        folder = studio.meshes.folder(model_id).resolve()
+        file = (folder / path).resolve()
+        is_allowed = any(file.is_relative_to(folder / name) for name in _MESH_MEDIA_FOLDERS)
+        if not is_allowed or not file.is_file():
+            raise NotFoundError(f"There is no file '{path}' in this 3D model.")
+        return FileResponse(
+            file,
+            media_type=_MEDIA_TYPES.get(file.suffix.lower(), "application/octet-stream"),
+            headers={
+                "Cache-Control": "private, max-age=31536000, immutable",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     return router
 

@@ -14,8 +14,23 @@ export type AssetState = "pending" | "queued" | "running" | "done" | "failed";
 export type Review = "pending" | "approved" | "rejected";
 export type Gpu = "L4" | "A100";
 export type RenderKind = "keyframes" | "videos";
-export type JobKind = "voice" | RenderKind | "assemble";
+export type JobKind = "voice" | RenderKind | "assemble" | "mesh3d";
 export type JobState = "running" | "done" | "failed" | "cancelled" | "interrupted";
+
+export type ViewSlot = "front" | "left" | "back" | "right";
+export type MeshOutputMode = "standard" | "print-resin" | "print-fdm";
+export type MeshModelChoice = "auto" | "pixal3d" | "trellis2";
+export type MeshModel =
+  | "pixal3d"
+  | "pixal3d-multiview"
+  | "trellis2"
+  | "pixal3d-print"
+  | "pixal3d-multiview-print"
+  | "trellis2-print"
+  | "pixal3d-sculpt"
+  | "pixal3d-multiview-sculpt";
+export type PrintScalePreset = "28mm" | "32mm" | "50mm" | "75mm" | "custom";
+export type PrintBasePreset = "none" | "25mm" | "50mm" | "75mm";
 
 export interface VoiceConfig {
   engine: VoiceEngineId;
@@ -270,12 +285,162 @@ export interface VideoModelInfo {
   max_scene_seconds: number;
 }
 
+export interface MeshModelInfo {
+  id: MeshModel;
+  label: string;
+  license: string;
+  summary: string;
+  multiview: boolean;
+  textured: boolean;
+  sculpt_hd: boolean;
+}
+
+export interface PrintScaleInfo {
+  id: PrintScalePreset;
+  label: string;
+  height_mm: number | null;
+}
+
+export interface PrintBaseInfo {
+  id: PrintBasePreset;
+  label: string;
+  diameter_mm: number | null;
+}
+
 export interface Catalogue {
   presets: Preset[];
   voices: BuiltInVoice[];
   image_models: ImageModelInfo[];
   video_models: VideoModelInfo[];
+  mesh_models: MeshModelInfo[];
+  print_scales: PrintScaleInfo[];
+  print_bases: PrintBaseInfo[];
   consent_statement: string;
+}
+
+export interface MeshViewInput {
+  path: string;
+  sha256: string;
+}
+
+export interface PrintConfig {
+  scale_preset: PrintScalePreset;
+  height_mm: number;
+  base_preset: PrintBasePreset;
+  base_height_mm: number;
+  nozzle_mm: number;
+  remove_floating_islands: boolean;
+  flatten_bottom: boolean;
+}
+
+export interface MeshPrintReport {
+  printer: "resin" | "fdm";
+  watertight: boolean;
+  triangle_count: number;
+  vertex_count: number;
+  dimensions_mm: [number, number, number];
+  volume_cm3: number;
+  estimated_weight_g: number;
+  open_edges: number;
+  non_manifold_edges: number;
+  removed_islands: number;
+  overhang_percent: number;
+  thin_feature_risk: "low" | "medium" | "high";
+  recommended_nozzle_mm: number | null;
+  warnings: string[];
+  tips: string[];
+}
+
+export interface PrintExportAsset {
+  state: AssetState;
+  stl_path: string | null;
+  threemf_path: string | null;
+  preview_glb_path: string | null;
+  fingerprint: string | null;
+  report: MeshPrintReport | null;
+  error: string | null;
+}
+
+export interface MeshProject {
+  schema_version: 1;
+  revision: number;
+  id: string;
+  title: string;
+  mode: MeshOutputMode;
+  model_choice: MeshModelChoice;
+  sculpt_hd: boolean;
+  remove_background: boolean;
+  target_faces: number;
+  texture_size: 1024 | 2048 | 4096;
+  seed: number;
+  views: Partial<Record<ViewSlot, MeshViewInput>>;
+  mesh: Asset;
+  print_config: PrintConfig;
+  print_export: PrintExportAsset;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MeshProjectSettings {
+  title?: string;
+  mode?: MeshOutputMode;
+  model_choice?: MeshModelChoice;
+  sculpt_hd?: boolean;
+  remove_background?: boolean;
+  target_faces?: number;
+  texture_size?: 1024 | 2048 | 4096;
+  seed?: number;
+  print_config?: PrintConfig;
+}
+
+export interface MeshProjectView {
+  model: MeshProject;
+  etag: string;
+  resolved_model: MeshModel;
+  needs_render: boolean;
+  warnings: string[];
+}
+
+export interface MeshProjectSummary {
+  id: string;
+  title: string;
+  mode: MeshOutputMode;
+  resolved_model: MeshModel;
+  view_count: number;
+  mesh_done: boolean;
+  print_ready: boolean;
+  updated_at: string;
+  cover: string | null;
+}
+
+export interface NewMeshProject {
+  title: string;
+  mode: MeshOutputMode;
+  model_choice?: MeshModelChoice;
+  sculpt_hd?: boolean;
+}
+
+export interface MeshProjectEdit {
+  etag: string;
+  settings: MeshProjectSettings;
+}
+
+export interface MeshQuote {
+  id: string;
+  gpu: Gpu;
+  model: MeshModel;
+  mode: MeshOutputMode;
+  view_count: number;
+  estimate: Estimate;
+  suggested_max_units: number;
+}
+
+export interface MeshRenderRequest {
+  quote_id: string;
+  gpu: Gpu;
+  max_units: number;
+  max_minutes: number;
+  allow_fallback: boolean;
 }
 
 export interface ClonedVoice {
@@ -287,5 +452,6 @@ export interface ClonedVoice {
 
 export type StudioEvent =
   | { type: "project"; project_id: string; etag: string }
+  | { type: "mesh3d"; model_id: string; etag: string }
   | { type: "job"; job: Job }
   | { type: "video"; project_id: string; video: Production };

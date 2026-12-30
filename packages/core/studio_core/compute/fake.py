@@ -20,6 +20,7 @@ from studio_core.compute.base import (
     GpuUnavailableError,
     ImageTask,
     MachineState,
+    MeshTask,
     Progress,
     SessionLimits,
     SessionState,
@@ -30,11 +31,14 @@ from studio_core.compute.base import (
 )
 from studio_core.compute.placeholder import draw_placeholder
 from studio_core.media import ffmpeg
+from studio_core.mesh_prep import make_placeholder_figurine, write_glb
 
 _UNITS_PER_HOUR = {Gpu.L4: 2.0, Gpu.A100: 8.0}
 _STARTUP_SECONDS = 60.0
 _SECONDS_PER_IMAGE = 10.0
 _SECONDS_PER_CLIP = 60.0
+_SECONDS_PER_MESH = 35.0
+_SECONDS_PER_PRINT_MESH = 20.0
 
 
 @dataclass(slots=True)
@@ -84,12 +88,7 @@ class FakeProvider:
         )
 
     def estimate(self, tasks: Sequence[Task], gpu: Gpu) -> Estimate:
-        images = sum(isinstance(task, ImageTask) for task in tasks)
-        seconds = (
-            _STARTUP_SECONDS
-            + images * _SECONDS_PER_IMAGE
-            + (len(tasks) - images) * _SECONDS_PER_CLIP
-        )
+        seconds = _STARTUP_SECONDS + sum(self._simulated_seconds(task) for task in tasks)
         rate = _UNITS_PER_HOUR[gpu]
         return Estimate(
             gpu=gpu,
@@ -151,6 +150,8 @@ class FakeProvider:
         task = self._tasks.pop(handle).task
         if isinstance(task, ImageTask):
             draw_placeholder(task.width, task.height, task.seed, task.prompt).save(destination)
+        elif isinstance(task, MeshTask):
+            write_glb(make_placeholder_figurine(task.seed), destination)
         else:
             _animate(task.keyframe, destination, frames=task.frames, fps=task.fps)
         self._units += self._simulated_seconds(task) / 3600 * self._status.units_per_hour
@@ -176,7 +177,11 @@ class FakeProvider:
 
     @staticmethod
     def _simulated_seconds(task: Task) -> float:
-        return _SECONDS_PER_IMAGE if isinstance(task, ImageTask) else _SECONDS_PER_CLIP
+        if isinstance(task, ImageTask):
+            return _SECONDS_PER_IMAGE
+        if isinstance(task, MeshTask):
+            return _SECONDS_PER_PRINT_MESH if task.mode.is_print else _SECONDS_PER_MESH
+        return _SECONDS_PER_CLIP
 
 
 def _animate(keyframe: Path, output: Path, *, frames: int, fps: int) -> None:

@@ -11,7 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 
 from filelock import FileLock
-from studio_core.compute.base import Estimate, Gpu, ImageTask, Task
+from studio_core.compute.base import Estimate, Gpu, ImageTask, MeshTask, Task
 from studio_core.store import write_atomic
 
 from studio_colab.workflows import WORKER
@@ -31,6 +31,24 @@ _REFERENCE_SECONDS_PER_CLIP_SECOND = {
     ("wan2.2-i2v-14b", Gpu.L4): 40.0,
     ("ltx-2.5", Gpu.A100): 8.0,
     ("ltx-2.5", Gpu.L4): 16.0,
+}
+_REFERENCE_SECONDS_PER_MESH = {
+    ("pixal3d", Gpu.L4): 190.0,
+    ("pixal3d", Gpu.A100): 180.0,
+    ("pixal3d-multiview", Gpu.L4): 210.0,
+    ("pixal3d-multiview", Gpu.A100): 195.0,
+    ("trellis2", Gpu.L4): 180.0,
+    ("trellis2", Gpu.A100): 170.0,
+    ("pixal3d-print", Gpu.L4): 105.0,
+    ("pixal3d-print", Gpu.A100): 100.0,
+    ("pixal3d-multiview-print", Gpu.L4): 120.0,
+    ("pixal3d-multiview-print", Gpu.A100): 110.0,
+    ("trellis2-print", Gpu.L4): 100.0,
+    ("trellis2-print", Gpu.A100): 95.0,
+    ("pixal3d-sculpt", Gpu.L4): 240.0,
+    ("pixal3d-sculpt", Gpu.A100): 205.0,
+    ("pixal3d-multiview-sculpt", Gpu.L4): 260.0,
+    ("pixal3d-multiview-sculpt", Gpu.A100): 220.0,
 }
 _KEPT_SAMPLES = 20
 _LOCK_SECONDS = 5
@@ -74,13 +92,20 @@ def setup_key(gpu: Gpu, models: Iterable[str]) -> str:
 
 
 def task_key(task: Task, gpu: Gpu) -> str:
-    unit = "image" if isinstance(task, ImageTask) else "clip_second"
+    if isinstance(task, ImageTask):
+        unit = "image"
+    elif isinstance(task, MeshTask):
+        unit = "mesh"
+    else:
+        unit = "clip_second"
     return f"{gpu}/{task.model.value}/seconds_per_{unit}"
 
 
 def task_size(task: Task) -> float:
-    """Images count as one; clips by their length."""
-    return 1.0 if isinstance(task, ImageTask) else task.frames / task.fps
+    """Images and 3D models count as one; clips by their length."""
+    if isinstance(task, (ImageTask, MeshTask)):
+        return 1.0
+    return task.frames / task.fps
 
 
 def download_bytes(models: Iterable[str]) -> int:
@@ -93,6 +118,8 @@ def download_bytes(models: Iterable[str]) -> int:
 def _reference_seconds(task: Task, gpu: Gpu) -> float:
     if isinstance(task, ImageTask):
         return _REFERENCE_SECONDS_PER_IMAGE[task.model.value, gpu]
+    if isinstance(task, MeshTask):
+        return _REFERENCE_SECONDS_PER_MESH[task.model.value, gpu]
     return _REFERENCE_SECONDS_PER_CLIP_SECOND[task.model.value, gpu]
 
 

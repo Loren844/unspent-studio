@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Protocol
 
 from studio_core.errors import NotReadyError, StudioError
-from studio_core.models import ImageModel, VideoModel
+from studio_core.models import ImageModel, MeshModel, MeshOutputMode, VideoModel
 
 type Progress = Callable[[str], None]
 """Receives short, user-facing descriptions of long steps."""
@@ -57,7 +57,22 @@ class VideoTask:
     seed: int
 
 
-type Task = ImageTask | VideoTask
+@dataclass(frozen=True, slots=True)
+class MeshTask:
+    """A 3D mesh generation task from 1 to 4 reference views."""
+
+    scene_id: str
+    model: MeshModel
+    views: tuple[tuple[str, Path], ...]
+    """Ordered (slot, path) pairs, e.g. (('front', Path(...)), ('back', Path(...)))."""
+    mode: MeshOutputMode
+    seed: int
+    target_faces: int
+    texture_size: int
+    remove_background: bool = True
+
+
+type Task = ImageTask | VideoTask | MeshTask
 
 
 @dataclass(frozen=True, slots=True)

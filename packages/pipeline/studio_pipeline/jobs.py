@@ -57,6 +57,7 @@ class JobKind(StrEnum):
     KEYFRAMES = "keyframes"
     VIDEOS = "videos"
     ASSEMBLE = "assemble"
+    MESH3D = "mesh3d"
 
 
 class JobState(StrEnum):

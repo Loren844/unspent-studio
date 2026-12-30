@@ -6,6 +6,12 @@ import type {
   Gpu,
   Job,
   Language,
+  MeshProjectEdit,
+  MeshProjectSummary,
+  MeshProjectView,
+  MeshQuote,
+  MeshRenderRequest,
+  NewMeshProject,
   NewProject,
   Production,
   ProjectEdit,
@@ -16,6 +22,7 @@ import type {
   RenderRequest,
   ReviewRequest,
   Scene,
+  ViewSlot,
   VoiceConfig,
 } from "@/lib/api-types";
 
@@ -102,6 +109,7 @@ async function json<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 const inProject = (id: string, path = "") => `/projects/${encodeURIComponent(id)}${path}`;
+const inMesh = (id: string, path = "") => `/models3d/${encodeURIComponent(id)}${path}`;
 
 /** Names the exact pictures on screen, so that one rendered since is never approved unseen. */
 function toReview(scenes: Scene[], decision: ReviewRequest["decision"]): ReviewRequest {
@@ -111,6 +119,9 @@ function toReview(scenes: Scene[], decision: ReviewRequest["decision"]): ReviewR
 
 export const fileUrl = (projectId: string, path: string) =>
   `/api${inProject(projectId, `/files/${path}`)}`;
+
+export const meshFileUrl = (modelId: string, path: string) =>
+  `/api${inMesh(modelId, `/files/${path}`)}`;
 
 export const api = {
   catalogue: () => json<Catalogue>("GET", "/catalogue"),
@@ -149,6 +160,31 @@ export const api = {
     json<Quote>("POST", inProject(id, "/quote"), { kind, gpu }),
   render: (id: string, body: RenderRequest) => json<Job>("POST", inProject(id, "/render"), body),
   assemble: (id: string) => json<Job>("POST", inProject(id, "/assemble")),
+
+  // 3D models & local Resin/FDM print preparation
+  models3d: () => json<MeshProjectSummary[]>("GET", "/models3d"),
+  createModel3d: (body: NewMeshProject) => json<MeshProjectView>("POST", "/models3d", body),
+  model3d: (id: string) => json<MeshProjectView>("GET", inMesh(id)),
+  editModel3d: (id: string, body: MeshProjectEdit) =>
+    json<MeshProjectView>("PATCH", inMesh(id), body),
+  deleteModel3d: async (id: string) => {
+    await send("DELETE", inMesh(id));
+  },
+  uploadModel3dView: (id: string, slot: ViewSlot, file: File) => {
+    const form = new FormData();
+    form.set("file", file);
+    return json<MeshProjectView>("PUT", inMesh(id, `/views/${slot}`), form);
+  },
+  removeModel3dView: (id: string, slot: ViewSlot) =>
+    json<MeshProjectView>("DELETE", inMesh(id, `/views/${slot}`)),
+  quoteModel3d: (id: string, gpu: Gpu | null) =>
+    json<MeshQuote>("POST", inMesh(id, "/quote"), { gpu }),
+  renderModel3d: (id: string, body: MeshRenderRequest) =>
+    json<Job>("POST", inMesh(id, "/render"), body),
+  prepareModel3dPrint: (id: string) => json<MeshProjectView>("POST", inMesh(id, "/print-prep")),
+  model3dJobs: (id: string) => json<Job[]>("GET", inMesh(id, "/jobs")),
+  cancelModel3dJob: (id: string, jobId: string) =>
+    json<Job>("POST", inMesh(id, `/jobs/${jobId}/cancel`)),
 
   previewVoice: async (text: string, language: Language, voice: VoiceConfig) => {
     const response = await send("POST", "/voices/preview", { text, language, voice });

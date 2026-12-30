@@ -45,15 +45,17 @@ from studio_pipeline.studio import Studio
 
 from studio_cli.console import approve, console, explained_errors, follow, open_studio
 from studio_cli.doctor import Status, run_checks
+from studio_cli.mesh3d import mesh3d_app
 from studio_cli.setup import connect_project, ensure_ffmpeg, prepare_google
 from studio_cli.voices import voices_app
 
 app = typer.Typer(
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
-    help="Turn unspent Colab compute units into captioned vertical videos.",
+    help="Turn unspent Colab compute units into captioned vertical videos and 3D models.",
 )
 app.add_typer(voices_app, name="voices")
+app.add_typer(mesh3d_app, name="3d")
 
 _WORKER = ("-c", "from studio_cli.main import app; app()", "worker")
 

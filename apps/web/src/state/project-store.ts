@@ -71,7 +71,11 @@ export class ProjectStore {
       if (event.job.project_id === this.id) this.receiveJob(event.job);
     } else if (event.type === "video") {
       if (event.project_id === this.id) this.dispatch({ type: "video", video: event.video });
-    } else if (event.project_id === this.id && event.etag !== this.state.session?.view.etag) {
+    } else if (
+      event.type === "project" &&
+      event.project_id === this.id &&
+      event.etag !== this.state.session?.view.etag
+    ) {
       this.refresh();
     }
   };

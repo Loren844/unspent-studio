@@ -16,7 +16,15 @@ from PIL import Image as Picture
 from pydantic import Field
 from studio_core.compute.base import Gpu
 from studio_core.errors import NotReadyError, StudioError
-from studio_core.models import ImageModelChoice
+from studio_core.mesh_schema import MeshProjectSettings, PrintConfig
+from studio_core.models import (
+    ImageModelChoice,
+    MeshModelChoice,
+    MeshOutputMode,
+    PrintBasePreset,
+    PrintScalePreset,
+    ViewSlot,
+)
 from studio_core.presets import PRESETS
 from studio_core.schema import (
     AssetState,
@@ -31,12 +39,21 @@ from studio_core.schema import (
 )
 from studio_pipeline.background import Launcher, Request, Work, begin
 from studio_pipeline.jobs import Job, JobState
+from studio_pipeline.mesh_pipeline import MeshQuote
 from studio_pipeline.production import ProductionState, VideoQuote
 from studio_pipeline.quotes import DEFAULT_MAX_MINUTES, Approval, Quote, RenderKind
 from studio_pipeline.studio import Studio
 
 from studio_mcp.confirm import Decision, Questions
-from studio_mcp.views import CostView, JobView, ProjectView, VideoCostView, VideoView
+from studio_mcp.views import (
+    CostView,
+    JobView,
+    Mesh3DView,
+    MeshCostView,
+    ProjectView,
+    VideoCostView,
+    VideoView,
+)
 
 _MAX_WAIT_SECONDS = 50
 """Below the request timeout of common clients."""
@@ -48,14 +65,21 @@ _PRESET_LIST = "\n".join(
     f"- {preset_id}: {preset.summary}" for preset_id, preset in PRESETS.items()
 )
 INSTRUCTIONS = f"""\
-Unspent Studio turns a subject into a captioned vertical video (1080x1920). You write the script; \
-the user's machine records and assembles; Google Colab renders pictures and clips, which spends \
-the user's compute units.
+Unspent Studio turns a subject into a captioned vertical video (1080x1920), and turns 1-4 photos \
+into 3D models or 3D-printable miniatures (Resin MSLA or FDM STL/3MF). You write the script; \
+the user's machine records, assembles, and prepares 3D print files locally (0 CU); Google Colab \
+renders pictures, clips and 3D meshes, which spends the user's compute units.
 
 When the user asks for a video: create_project, set_storyboard, estimate_video, tell them the cost \
 and what the video says, and once they agree, make_video. It does everything else in the \
 background, up to the MP4. Tell the user they can close this conversation meanwhile, and follow it \
 with video_status. It uses the pictures without showing them first.
+
+When the user asks for a 3D model or D&D miniature: create_3d_model (choose standard, print-resin \
+or print-fdm), add_3d_view (1 to 4 photos: front, left, back, right), update_3d_settings if \
+needed, estimate_3d_model, tell the user the cost, and once they agree, render_3d_model. Follow it \
+with get_3d_status. Changing scale, D&D base, Resin/FDM mode or nozzle afterwards is instant and \
+free (0 CU) via update_3d_settings + prepare_3d_print.
 
 Step by step, only when the user wants to choose the pictures before the clips are paid for: \
 generate_voice, estimate_cost, render_keyframes, view_keyframes, approve_keyframes, estimate_cost, \
@@ -72,7 +96,7 @@ style, so do not repeat it. Presets:
 
 Rules: show the user every estimate before spending. Never agree for them. Work runs in the \
 background, even after this client is closed: only cancel stops it. Every machine is released at \
-the end. Follow a single step with get_status.
+the end. Follow a single step with get_status or get_3d_status.
 """
 
 _READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
@@ -118,6 +142,7 @@ def create_server(studio: Studio, launcher: Launcher | None = None) -> MCPServer
     _add_video_tools(server, studio, questions, launch)
     _add_render_tools(server, studio, questions, launch)
     _add_job_tools(server, studio, launch)
+    _add_mesh3d_tools(server, studio, questions, launch)
     return server
 
 
@@ -496,3 +521,167 @@ def _latest_job(studio: Studio, project_id: str) -> Job:
     if not jobs:
         raise NotReadyError("Nothing has been started for this project yet.")
     return jobs[0]
+
+
+def _current_mesh_quote(studio: Studio, model_id: str, quote_id: str) -> MeshQuote:
+    for gpu in Gpu:
+        quote = studio.quote_mesh(model_id, gpu)
+        if quote.id == quote_id:
+            return quote
+    raise NotReadyError(
+        "This 3D estimate does not match the model any more. Nothing was started.",
+        hint="Call estimate_3d_model again and show the new estimate to the user.",
+    )
+
+
+def _add_mesh3d_tools(
+    server: MCPServer, studio: Studio, questions: Questions, launch: Launcher
+) -> None:
+    _add_mesh3d_model_tools(server, studio)
+    _add_mesh3d_render_tools(server, studio, questions, launch)
+
+
+def _add_mesh3d_model_tools(server: MCPServer, studio: Studio) -> None:
+    @server.tool(annotations=_LOCAL)
+    @_explained
+    def create_3d_model(
+        title: Title,
+        mode: MeshOutputMode = MeshOutputMode.PRINT_RESIN,
+        model_choice: MeshModelChoice = MeshModelChoice.AUTO,
+        sculpt_hd: bool = False,
+    ) -> Mesh3DView:
+        """Create a 3D model project (`standard`, `print-resin`, or `print-fdm`)."""
+        return Mesh3DView.of(
+            studio.create_mesh_project(
+                title, mode=mode, model_choice=model_choice, sculpt_hd=sculpt_hd
+            )
+        )
+
+    @server.tool(annotations=_READ_ONLY)
+    @_explained
+    def list_3d_models() -> list[str]:
+        """List the ids of existing 3D models."""
+        return studio.meshes.ids()
+
+    @server.tool(annotations=_READ_ONLY)
+    @_explained
+    def get_3d_model(model_id: str) -> Mesh3DView:
+        """Read a 3D model's photos, Resin/FDM settings, printability diagnostics and file paths."""
+        return Mesh3DView.of(studio.meshes.load(model_id))
+
+    @server.tool(annotations=_LOCAL)
+    @_explained
+    def add_3d_view(model_id: str, slot: ViewSlot, image_path: str) -> Mesh3DView:
+        """Attach a local PNG/JPEG/WebP photo to `front`, `left`, `back`, or `right` (1-4 views)."""
+        return Mesh3DView.of(studio.set_mesh_view(model_id, slot, Path(image_path)))
+
+    @server.tool(annotations=_LOCAL)
+    @_explained
+    def update_3d_settings(
+        model_id: str,
+        version: str,
+        *,
+        mode: MeshOutputMode | None = None,
+        model_choice: MeshModelChoice | None = None,
+        sculpt_hd: bool | None = None,
+        scale_preset: PrintScalePreset | None = None,
+        height_mm: Annotated[float | None, Field(ge=10.0, le=300.0)] = None,
+        base_preset: PrintBasePreset | None = None,
+        nozzle_mm: Annotated[float | None, Field(ge=0.1, le=1.0)] = None,
+    ) -> Mesh3DView:
+        """Update 3D generation or local print settings (Resin/FDM, scale, D&D base, nozzle)."""
+        cfg = studio.meshes.load(model_id).project.print_config
+        updates: dict[str, object] = {}
+        if scale_preset is not None:
+            updates["scale_preset"] = scale_preset
+        if height_mm is not None:
+            updates["height_mm"] = height_mm
+            if scale_preset is None:
+                updates["scale_preset"] = PrintScalePreset.CUSTOM
+        if base_preset is not None:
+            updates["base_preset"] = base_preset
+        if nozzle_mm is not None:
+            updates["nozzle_mm"] = nozzle_mm
+        new_print: PrintConfig | None = cfg.model_copy(update=updates) if updates else None
+        return Mesh3DView.of(
+            studio.edit_mesh_project(
+                model_id,
+                version,
+                MeshProjectSettings(
+                    mode=mode,
+                    model_choice=model_choice,
+                    sculpt_hd=sculpt_hd,
+                    print_config=new_print,
+                ),
+            )
+        )
+
+
+def _add_mesh3d_render_tools(
+    server: MCPServer, studio: Studio, questions: Questions, launch: Launcher
+) -> None:
+    @server.tool(annotations=_READ_ONLY)
+    @_explained
+    def estimate_3d_model(model_id: str, gpu: Literal["L4", "A100"] | None = None) -> MeshCostView:
+        """Estimate time and Colab compute units for generating this 3D model. Spends nothing."""
+        return MeshCostView.of(studio.quote_mesh(model_id, Gpu(gpu) if gpu else None))
+
+    @_explained
+    def confirm_mesh(
+        context: Context, model_id: str, quote_id: str, max_units: float, user_confirmed: bool
+    ) -> Decision | Elicit[Decision]:
+        quote = _current_mesh_quote(studio, model_id, quote_id)
+        est = quote.estimate
+        spent = "simulated, nothing is spent" if est.simulated else "from your balance"
+        question = (
+            f"Generate 3D model '{model_id}' ({quote.model.value}, {quote.view_count} view(s)) "
+            f"on a Colab {quote.gpu}: about {est.minutes:g} minutes and {est.units:g} units "
+            f"({spent}), stopping at {max_units:g} units or {DEFAULT_MAX_MINUTES:g} minutes at "
+            "most. Start?"
+        )
+        return questions.ask(context, f"mesh3d {model_id}", question, user_confirmed=user_confirmed)
+
+    @server.tool(annotations=_SPENDS)
+    @_explained
+    def render_3d_model(
+        model_id: str,
+        quote_id: Annotated[str, Field(description="From estimate_3d_model.")],
+        max_units: MaxUnits,
+        decision: Annotated[ElicitationResult[Decision], Resolve(confirm_mesh)],
+        user_confirmed: UserConfirmed = False,
+    ) -> JobView:
+        """Generate the 3D model on Colab (auto-exports STL/3MF in print modes). Returns a job."""
+        del user_confirmed
+        questions.require_yes(f"mesh3d {model_id}", decision)
+        quote = _current_mesh_quote(studio, model_id, quote_id)
+        approval = Approval(quote_id=quote.id, gpu=quote.gpu, max_units=max_units)
+        return _launched(launch(Request(project_id=model_id, work=Work.MESH3D, approval=approval)))
+
+    @server.tool(annotations=_LOCAL)
+    @_explained
+    def prepare_3d_print(model_id: str) -> Mesh3DView:
+        """Prepare or re-export Resin/FDM STL, 3MF and print diagnostics locally (0 CU)."""
+        return Mesh3DView.of(studio.prepare_mesh_print(model_id))
+
+    @server.tool(annotations=_READ_ONLY)
+    @_explained
+    def get_3d_status(
+        model_id: str,
+        job_id: Annotated[str | None, Field(description="Default: the latest 3D job.")] = None,
+        wait_seconds: Annotated[
+            float, Field(ge=0, le=_MAX_WAIT_SECONDS, description="Return early if the job ends.")
+        ] = 0,
+    ) -> JobView:
+        """Read the progress of a 3D generation job."""
+        if job_id:
+            job = studio.mesh_job(model_id, job_id)
+        else:
+            jobs = studio.mesh_jobs(model_id)
+            if not jobs:
+                raise NotReadyError("No 3D render has been started for this model yet.")
+            job = jobs[0]
+        deadline = time.monotonic() + wait_seconds
+        while job.state is JobState.RUNNING and time.monotonic() < deadline:
+            time.sleep(_POLL_SECONDS)
+            job = studio.mesh_job(model_id, job.id)
+        return JobView.of(job)
