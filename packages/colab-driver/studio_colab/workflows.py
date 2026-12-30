@@ -68,6 +68,7 @@ def _build_mesh_workflow(
         raise ValueError("3D workflows require at least a 'front' reference image.")
 
     _wire_mesh_views(workflow, views, remove_background=task.remove_background)
+    _configure_sculpt_stage(workflow, gpu)
 
     _set(workflow, "Shape upsample", target_resolution=MESH_UPSAMPLE_RESOLUTION[gpu])
     _set_if_present(workflow, "Depth FOV", batch_size=1 if gpu is Gpu.L4 else 4)
@@ -79,11 +80,12 @@ def _build_mesh_workflow(
         ("Texture sample", 3),
         ("Sculpt 512 sample", 4),
         ("Sculpt 1024 sample", 5),
+        ("Sculpt 1536 sample", 6),
     )
     for title, offset in seed_offsets:
         _set_if_present(workflow, title, seed=task.seed + offset)
 
-    _apply_remesh_preset(workflow, task.mode)
+    _apply_remesh_preset(workflow, task.mode, gpu)
     _set(workflow, "Decimate", target_face_count=task.target_faces)
     _set_if_present(workflow, "Unwrap UVs", resolution=task.texture_size)
     _set_if_present(workflow, "Bake PBR", texture_size=task.texture_size)
@@ -91,6 +93,25 @@ def _build_mesh_workflow(
         workflow, "Bake normal", resolution=min(task.texture_size, _MAX_NORMAL_BAKE_RES)
     )
     return workflow
+
+
+def _configure_sculpt_stage(workflow: Workflow, gpu: Gpu) -> None:
+    """Keep Direct3D-V3 1536 on A100, and prune it back to 1024 on 24 GB L4."""
+    if gpu is Gpu.A100 or _find_id(workflow, "Sculpt 1536 sample") is None:
+        return
+    sample_1024_id = _find_id(workflow, "Sculpt 1024 sample")
+    decode = _find_node(workflow, "Decode sculpt")
+    if sample_1024_id is not None and decode is not None:
+        decode["inputs"]["samples"] = [sample_1024_id, 0]
+    for title in (
+        "Sculpt 1536 model",
+        "Sculpt 1536 upsample",
+        "Sculpt 1536 CFG",
+        "Sculpt 1536 sample",
+    ):
+        node_id = _find_id(workflow, title)
+        if node_id is not None:
+            del workflow[node_id]
 
 
 def _wire_mesh_views(workflow: Workflow, views: dict[str, str], *, remove_background: bool) -> None:
@@ -124,7 +145,7 @@ def _prune_unused_view_slot(workflow: Workflow, slot: str) -> None:
             del workflow[node_id]
 
 
-def _apply_remesh_preset(workflow: Workflow, mode: MeshOutputMode) -> None:
+def _apply_remesh_preset(workflow: Workflow, mode: MeshOutputMode, gpu: Gpu) -> None:
     if mode is MeshOutputMode.PRINT_FDM:
         _set(
             workflow,
@@ -135,6 +156,7 @@ def _apply_remesh_preset(workflow: Workflow, mode: MeshOutputMode) -> None:
                 "sign_mode.fill": 12.0,
                 "sign_mode.qef": False,
                 "band": 1.5,
+                "project_back": 0.0,
                 "smooth_iters": 4,
                 "drop_small_components": 0.015,
             },
@@ -144,12 +166,13 @@ def _apply_remesh_preset(workflow: Workflow, mode: MeshOutputMode) -> None:
             workflow,
             "Remesh",
             **{
-                "resolution": 768,
+                "resolution": 1024 if gpu is Gpu.A100 else 768,
                 "sign_mode": "solid",
                 "sign_mode.fill": 20.0,
                 "sign_mode.qef": False,
-                "band": 1.0,
-                "smooth_iters": 1,
+                "band": 0.75,
+                "project_back": 0.5,
+                "smooth_iters": 0,
                 "drop_small_components": 0.005,
             },
         )
@@ -163,6 +186,7 @@ def _apply_remesh_preset(workflow: Workflow, mode: MeshOutputMode) -> None:
                 "sign_mode.fill": 20.0,
                 "sign_mode.qef": False,
                 "band": 1.0,
+                "project_back": 0.0,
                 "smooth_iters": 20,
                 "drop_small_components": 0.01,
             },

@@ -231,7 +231,8 @@
       "files": {
         "clip_vision/dino_v3_vit_h_bf16.safetensors": 1681247696,
         "diffusion_models/direct3d_v3_1.1_512_int8_convrot.safetensors": 1581910690,
-        "diffusion_models/direct3d_v3_1.1_1024_int8_convrot.safetensors": 1581910690
+        "diffusion_models/direct3d_v3_1.1_1024_int8_convrot.safetensors": 1581910690,
+        "diffusion_models/direct3d_v3_1.1_1536_int8_convrot.safetensors": 1581910690
       }
     }
   ],
@@ -258,7 +259,8 @@
       "files": {
         "clip_vision/dino_v3_vit_h_bf16.safetensors": 1681247696,
         "diffusion_models/direct3d_v3_1.1_512_int8_convrot.safetensors": 1581910690,
-        "diffusion_models/direct3d_v3_1.1_1024_int8_convrot.safetensors": 1581910690
+        "diffusion_models/direct3d_v3_1.1_1024_int8_convrot.safetensors": 1581910690,
+        "diffusion_models/direct3d_v3_1.1_1536_int8_convrot.safetensors": 1581910690
       }
     }
   ]

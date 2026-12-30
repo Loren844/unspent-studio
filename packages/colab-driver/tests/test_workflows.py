@@ -92,14 +92,20 @@ def test_every_model_file_a_workflow_loads_is_downloaded(task: Task) -> None:
     downloaded = {
         Path(name).name for source in catalogue[task.model.value] for name in source["files"]
     }
-    workflow = build_workflow(task, Gpu.L4, _uploaded_for(task))
-    loaded = {
+    loaded_a100 = {
         value
-        for node in workflow.values()
+        for node in build_workflow(task, Gpu.A100, _uploaded_for(task)).values()
         for value in node["inputs"].values()
         if isinstance(value, str) and value.endswith(".safetensors")
     }
-    assert loaded == downloaded
+    loaded_l4 = {
+        value
+        for node in build_workflow(task, Gpu.L4, _uploaded_for(task)).values()
+        for value in node["inputs"].values()
+        if isinstance(value, str) and value.endswith(".safetensors")
+    }
+    assert loaded_a100 == downloaded
+    assert loaded_l4 <= downloaded
 
 
 def test_multiview_prunes_missing_view_slots_cleanly() -> None:
@@ -134,6 +140,37 @@ def test_multiview_prunes_missing_view_slots_cleanly() -> None:
     assert decimate["inputs"]["placement_mode"] == "midpoint"
     sw = next(n for n in workflow.values() if n["_meta"]["title"] == "Remove background front")
     assert sw["inputs"]["switch"] is False
+
+
+def test_sculpt_uses_1536_on_a100_and_prunes_to_1024_on_l4() -> None:
+    sculpt_task = MeshTask(
+        scene_id="m3",
+        model=MeshModel.PIXAL3D_SCULPT,
+        views=(("front", Path("f.png")),),
+        mode=MeshOutputMode.PRINT_RESIN,
+        seed=10,
+        target_faces=350_000,
+        texture_size=2048,
+        remove_background=True,
+    )
+    wf_a100 = build_workflow(sculpt_task, Gpu.A100, {"front": "u_f.png"})
+    titles_a100 = {n["_meta"]["title"] for n in wf_a100.values()}
+    assert "Sculpt 1536 sample" in titles_a100
+    remesh_a100 = next(n for n in wf_a100.values() if n["_meta"]["title"] == "Remesh")
+    assert remesh_a100["inputs"]["resolution"] == 1024
+    assert remesh_a100["inputs"]["project_back"] == 0.5
+    assert remesh_a100["inputs"]["smooth_iters"] == 0
+    decimate_a100 = next(n for n in wf_a100.values() if n["_meta"]["title"] == "Decimate")
+    assert decimate_a100["inputs"]["target_face_count"] == 350_000
+
+    wf_l4 = build_workflow(sculpt_task, Gpu.L4, {"front": "u_f.png"})
+    titles_l4 = {n["_meta"]["title"] for n in wf_l4.values()}
+    assert "Sculpt 1536 sample" not in titles_l4
+    sample_1024_id = next(
+        nid for nid, n in wf_l4.items() if n["_meta"]["title"] == "Sculpt 1024 sample"
+    )
+    decode_l4 = next(n for n in wf_l4.values() if n["_meta"]["title"] == "Decode sculpt")
+    assert decode_l4["inputs"]["samples"] == [sample_1024_id, 0]
 
 
 @pytest.mark.parametrize("task", TASKS, ids=lambda task: task.model.value)

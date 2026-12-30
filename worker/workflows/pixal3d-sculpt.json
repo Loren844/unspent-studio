@@ -576,7 +576,7 @@
     "class_type": "Direct3DV3Decode",
     "inputs": {
       "samples": [
-        "34",
+        "45",
         0
       ]
     },
@@ -674,6 +674,78 @@
     },
     "_meta": {
       "title": "Output"
+    }
+  },
+  "42": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "direct3d_v3_1.1_1536_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "Sculpt 1536 model"
+    }
+  },
+  "43": {
+    "class_type": "Direct3DV3UpsampleStage",
+    "inputs": {
+      "positive": [
+        "29",
+        0
+      ],
+      "samples": [
+        "34",
+        0
+      ],
+      "resolution": "1536"
+    },
+    "_meta": {
+      "title": "Sculpt 1536 upsample"
+    }
+  },
+  "44": {
+    "class_type": "CFGOverride",
+    "inputs": {
+      "model": [
+        "42",
+        0
+      ],
+      "cfg": 4.0,
+      "start_percent": 0.1,
+      "end_percent": 0.9
+    },
+    "_meta": {
+      "title": "Sculpt 1536 CFG"
+    }
+  },
+  "45": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "44",
+        0
+      ],
+      "positive": [
+        "43",
+        0
+      ],
+      "negative": [
+        "43",
+        1
+      ],
+      "latent_image": [
+        "43",
+        2
+      ],
+      "seed": 48,
+      "steps": 15,
+      "cfg": 1.0,
+      "sampler_name": "lcm",
+      "scheduler": "simple",
+      "denoise": 1.0
+    },
+    "_meta": {
+      "title": "Sculpt 1536 sample"
     }
   }
 }
