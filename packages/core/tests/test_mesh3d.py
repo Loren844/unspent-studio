@@ -195,6 +195,48 @@ def test_prepare_for_print_heals_small_hole_and_prunes_floating_island(tmp_path:
     assert report.open_edges == 0
 
 
+def test_prepare_for_print_levels_tilted_sculpted_base(tmp_path: Path) -> None:
+    base = make_beveled_base(40.0, 4.0, segments=64)
+    body = _unit_cube(offset=(0.0, 0.0, 22.0), size=20.0)
+    combined = merge_meshes([base, body])
+    # Tilt the miniature 10 degrees around X (simulating a slightly elevated studio photo)
+    rad = np.radians(10.0)
+    rx = np.array(
+        [[1.0, 0.0, 0.0], [0.0, np.cos(rad), -np.sin(rad)], [0.0, np.sin(rad), np.cos(rad)]],
+        dtype=np.float32,
+    )
+    # Convert Z-up -> Y-up as GLB stores Y-up
+    tilted_z = combined.vertices @ rx.T
+    y_up = np.column_stack([tilted_z[:, 0], tilted_z[:, 2], -tilted_z[:, 1]]).astype(np.float32)
+    src = tmp_path / "tilted.glb"
+    write_glb(TriangleMesh(y_up, combined.faces), src)
+
+    stl_out = tmp_path / "leveled.stl"
+    report = prepare_for_print(
+        src,
+        mode=MeshOutputMode.PRINT_FDM,
+        config=PrintConfig(
+            scale_preset=PrintScalePreset.LARGE_50,
+            base_preset=PrintBasePreset.NONE,
+            flatten_bottom=True,
+        ),
+        stl_out=stl_out,
+        threemf_out=tmp_path / "leveled.3mf",
+        preview_glb_out=tmp_path / "leveled.glb",
+        title="Leveled",
+    )
+    assert report.watertight is True
+    # Verify full circular base footprint now sits flush on Z = 0
+    raw = stl_out.read_bytes()
+    n_tris = int.from_bytes(raw[80:84], "little")
+    dt = np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
+    verts = np.frombuffer(raw, dtype=dt, count=n_tris, offset=84)["v"].reshape(-1, 3)
+    bed_xy = verts[verts[:, 2] <= 0.05, :2]
+    assert (bed_xy[:, 0].max() - bed_xy[:, 0].min()) > 35.0
+    assert (bed_xy[:, 1].max() - bed_xy[:, 1].min()) > 35.0
+
+
+
 def test_resolve_mesh_model_matrix() -> None:
     assert (
         resolve_mesh_model(MeshModelChoice.AUTO, MeshOutputMode.STANDARD, view_count=1)

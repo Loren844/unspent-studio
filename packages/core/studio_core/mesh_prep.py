@@ -60,6 +60,17 @@ _FDM_FINE_NOZZLE_HEIGHT_MM = 40.0
 _FDM_STD_NOZZLE_MM = 0.4
 _FDM_FINE_NOZZLE_MM = 0.2
 _FDM_TREE_SUPPORT_OVERHANG_PCT = 12.0
+_LEVEL_BOTTOM_BAND = 0.22
+_LEVEL_DOWN_DOT = -0.75
+_LEVEL_ALIGN_DOT = 0.99
+_LEVEL_STRICT_DOT = 0.995
+_LEVEL_PLANE_BAND = 0.02
+_LEVEL_PLANE_PERCENTILE = 10.0
+_LEVEL_MIN_AREA_RATIO = 0.15
+_LEVEL_MIN_TILT_DEG = 0.5
+_LEVEL_MAX_TILT_DEG = 25.0
+_LEVEL_MIN_TRIS = 2
+_LEVEL_ITERS = 5
 
 _CONTENT_TYPES_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -755,9 +766,105 @@ def _clean_and_orient(
     return mesh, removed_islands
 
 
+def _refine_dominant_normal(
+    down_normals: NDArray[np.float64], down_areas: NDArray[np.float64]
+) -> NDArray[np.float64] | None:
+    """Iteratively refine the area-weighted dominant normal of downward bottom faces."""
+    w_norm = (down_normals * down_areas[:, None]).sum(axis=0)
+    w_len = float(np.linalg.norm(w_norm))
+    if w_len <= _EPS_NORM:
+        return None
+    w_norm = np.asarray(w_norm / w_len, dtype=np.float64)
+    for _ in range(_LEVEL_ITERS):
+        inliers = (down_normals @ w_norm) > _LEVEL_ALIGN_DOT
+        if int(inliers.sum()) < _LEVEL_MIN_TRIS:
+            break
+        candidate = (down_normals[inliers] * down_areas[inliers, None]).sum(axis=0)
+        c_len = float(np.linalg.norm(candidate))
+        if c_len <= _EPS_NORM:
+            break
+        w_norm = np.asarray(candidate / c_len, dtype=np.float64)
+    return w_norm
+
+
+def _detect_bottom_plane_normal(mesh: TriangleMesh) -> NDArray[np.float64] | None:
+    """Return the dominant outward normal of a flat sculpted base near the bottom, if any."""
+    verts = mesh.vertices.astype(np.float64)
+    low, high = verts.min(axis=0), verts.max(axis=0)
+    ext = high - low
+    height, bbox_xy_area = float(ext[2]), float(ext[0] * ext[1])
+    if height <= _EPS_HEIGHT or bbox_xy_area <= _EPS_AREA:
+        return None
+
+    tris = verts[mesh.faces]
+    v0, v1, v2 = tris[:, 0], tris[:, 1], tris[:, 2]
+    cross = np.cross(v1 - v0, v2 - v0)
+    areas = 0.5 * np.linalg.norm(cross, axis=1)
+    safe_denom = np.where(areas > _EPS_NORM, 2.0 * areas, 1.0)
+    normals = cross / safe_denom[:, None]
+    centers = (v0 + v1 + v2) / 3.0
+
+    band_z = float(low[2]) + height * _LEVEL_BOTTOM_BAND
+    down_idx = np.flatnonzero(
+        (areas > _EPS_NORM) & (centers[:, 2] <= band_z) & (normals[:, 2] < _LEVEL_DOWN_DOT)
+    )
+    if len(down_idx) < _LEVEL_MIN_TRIS:
+        return None
+
+    w_norm = _refine_dominant_normal(normals[down_idx], areas[down_idx])
+    if w_norm is None:
+        return None
+
+    strict_idx = down_idx[(normals[down_idx] @ w_norm) > _LEVEL_STRICT_DOT]
+    if len(strict_idx) < _LEVEL_MIN_TRIS:
+        return None
+    proj = centers[strict_idx] @ (-w_norm)
+    ref = float(np.percentile(proj, _LEVEL_PLANE_PERCENTILE))
+    flat_idx = strict_idx[np.abs(proj - ref) <= height * _LEVEL_PLANE_BAND]
+    if len(flat_idx) < _LEVEL_MIN_TRIS or float(areas[flat_idx].sum()) < (
+        bbox_xy_area * _LEVEL_MIN_AREA_RATIO
+    ):
+        return None
+    flat_norm = (normals[flat_idx] * areas[flat_idx, None]).sum(axis=0)
+    f_len = float(np.linalg.norm(flat_norm))
+    return np.asarray(flat_norm / f_len, dtype=np.float64) if f_len > _EPS_NORM else None
+
+
+def _rotation_to_z_up(src_up: NDArray[np.float64]) -> NDArray[np.float64]:
+    """Build the minimal 3x3 Rodrigues rotation aligning unit vector `src_up` to +Z."""
+    dst = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+    axis = np.cross(src_up, dst)
+    s = float(np.linalg.norm(axis))
+    c = float(np.dot(src_up, dst))
+    if s <= _EPS_NORM:
+        return np.eye(3, dtype=np.float64)
+    u = axis / s
+    skew = np.array(
+        [[0.0, -u[2], u[1]], [u[2], 0.0, -u[0]], [-u[1], u[0], 0.0]],
+        dtype=np.float64,
+    )
+    return np.asarray(np.eye(3, dtype=np.float64) + s * skew + (1.0 - c) * (skew @ skew))
+
+
+def _level_flat_bottom(mesh: TriangleMesh) -> TriangleMesh:
+    """Level a miniature whose flat sculpted base is tilted slightly from camera elevation."""
+    bottom_norm = _detect_bottom_plane_normal(mesh)
+    if bottom_norm is None:
+        return mesh
+    src_up = -bottom_norm
+    tilt_deg = math.degrees(math.acos(max(-1.0, min(1.0, float(src_up[2])))))
+    if not (_LEVEL_MIN_TILT_DEG <= tilt_deg <= _LEVEL_MAX_TILT_DEG):
+        return mesh
+    rot = _rotation_to_z_up(src_up)
+    rotated = (mesh.vertices.astype(np.float64) @ rot.T).astype(np.float32)
+    return TriangleMesh(rotated, mesh.faces)
+
+
 def _scale_and_base(
     mesh: TriangleMesh, printer: Literal["resin", "fdm"], config: PrintConfig
 ) -> tuple[TriangleMesh, NDArray[np.float32], float]:
+    if config.flatten_bottom:
+        mesh = _level_flat_bottom(mesh)
     target_height = PRINT_SCALE_HEIGHTS_MM.get(config.scale_preset, config.height_mm)
     low, high = mesh.bounds
     current_height = float(high[2] - low[2])
